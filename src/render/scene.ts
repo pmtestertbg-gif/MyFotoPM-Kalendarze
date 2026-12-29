@@ -140,6 +140,11 @@ function badge(c: Ctx, e: El, m?: Mat) {
   const r = Math.min(e.w, e.h) / 2, x = e.x + e.w / 2, y = e.y + e.h / 2, on = contrast('#ffffff', c.pal.primary) >= 3 ? '#ffffff' : '#15181c', col = e.color ?? c.pal.primary
   const disc = (q: number, fill?: string, stroke?: string, sw?: number) => c.out.push({ t: 'path', d: roundD(x - q, y - q, 2 * q, 2 * q, q), fill, stroke, sw, m })
   disc(r, '#ffffff'); disc(r * 0.92, col); disc(r * 0.8, undefined, mix(col, on, 0.75), r * 0.03)
+  const o = e.obj ? c.metas['obj:' + e.obj] : undefined
+  if (o) { // obiekt 3D na jasnej tarczy
+    disc(r * 0.8, mix(col, '#ffffff', 0.86)); const s = r * 1.5 / Math.max(o.w, o.h), w = o.w * s, h = o.h * s, X = x - w / 2, Y = y - h / 2
+    c.out.push({ t: 'img', src: o.id, clip: rectD(X, Y, w, h), x: X, y: Y, w, h, im: [s, 0, 0, s, X, Y], iw: o.w, ih: o.h, over: [], alpha: true, m }); return
+  }
   icon(c, e.icon!, x - r * 0.55, y - r * 0.55, r * 1.1, on, m, 1.7)
 }
 function textEl(c: Ctx, e: El, m?: Mat) {

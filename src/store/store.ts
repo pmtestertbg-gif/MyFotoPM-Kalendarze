@@ -2,6 +2,8 @@ import { produce } from 'immer'
 import { useSyncExternalStore } from 'react'
 import type { El, Metas, Override, PageState, PhotoMeta, Project } from '../types'
 import { drawArt } from '../render/art'
+import { loadObjects, object } from '../render/objects'
+import { TOPICS } from '../data/topics'
 import { ART } from '../render/scene'
 import { dominant } from '../core/color'
 import * as db from './db'
@@ -67,7 +69,10 @@ async function makeArt(pre: string) {
 const busyArt = new Set<string>()
 export async function ensureTopicArt(id: string | null) {
   if (!id || busyArt.has(id)) return; busyArt.add(id)
-  await new Promise(r => setTimeout(r, 0)); await makeArt(`art:${id}:`); set({ metas: { ...S.metas } })
+  const k = id.replace('!', ''), ok = await loadObjects(k)
+  for (const n of TOPICS[k]?.objs ?? []) { const o = object(n); if (o) S.metas['obj:' + n] = { id: 'obj:' + n, name: '', w: o.w, h: o.h, alpha: true, colors: [], url: o.url, bytes: 0 } }
+  set({ metas: { ...S.metas } }); await new Promise(r => setTimeout(r, 0)); await makeArt(`art:${id}:`); set({ metas: { ...S.metas } })
+  if (!ok) { busyArt.delete(id); toast('Nie znaleziono obrazów motywu, więc użyłem prostych ikon. Folder „obiekty” musi leżeć obok pliku HTML z programem.') }
 }
 export async function boot() {
   await makeArt('art:')

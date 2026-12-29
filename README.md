@@ -25,6 +25,15 @@ Projekty i zdjęcia są zapisywane w przeglądarce (IndexedDB) na tym komputerze
 
 Zakładka Motyw: 39 motywów w 7 kategoriach (szpital i zdrowie, produkcja, urząd i prawo, sport, szkoła, służby i natura, usługi i hobby). Kolorystyka może być żywa (sześć barw, inny kolor każdego miesiąca) albo spokojna. Motyw zmienia kolory, podpis okładki, tło pod kalendarium (tapeta z ikon, rysunek, znak wodny, ramka) i ilustracje na stronach bez zdjęć. Nowy motyw to jeden wpis w `src/data/topics.ts`; rysunki są w `src/render/drawings.ts`.
 
+Ilustracje motywów tworzy 98 obiektów 3D (szkło, stal, drewno, skóra) wyrenderowanych w Blenderze Cycles w rozdzielczości 1200 px z przezroczystym tłem. Leżą w folderze `docs/obiekty` i program wczytuje tylko te, których potrzebuje wybrany motyw. **Folder `obiekty` musi leżeć obok pliku `index.html`**; bez niego program użyje prostych ikon. Modele są opisane kodem w `scripts/obiekty3d`:
+
+```
+pip install bpy pillow scipy
+cd scripts/obiekty3d
+python3 run.py 1200 36 rendery football trophy   # nazwy funkcji z obj1.py, obj2.py, obj3.py
+python3 pakuj.py rendery                         # zapis do docs/obiekty i miniatury
+```
+
 ## Kilka zdjęć w miesiącu
 
 Na stronie miesiąca wybierz „Ile zdjęć w miesiącu” (1–6), rozkład i obwódkę (gładka, podwójna, passe-partout, polaroid). Można też zaznaczyć kilka plików naraz – ramki utworzą się same. Każde zdjęcie ma własny kadr.

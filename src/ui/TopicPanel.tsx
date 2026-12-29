@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Project } from '../types'
 import { MONTHS_GEN } from '../core/calendar'
 import { CATEGORIES, TOPICS } from '../data/topics'
+import { THUMBS } from '../data/thumbs'
 import { DECORS } from '../render/decor'
 import { applyTopic, newId } from '../store/project'
 import { edit, set, toast, useApp } from '../store/store'
@@ -19,7 +20,7 @@ export function TopicPanel() {
     <Sec t="Tematyka" right={t.id && <button onClick={() => pick(null)}>Bez motywu</button>}>
       <input type="search" value={q} aria-label="Szukaj motywu" placeholder="Szukaj, np. siatkówka" onChange={e => setQ(e.target.value)} />
       {!q.trim() && <div className="cats" role="tablist" aria-label="Kategorie">{CATEGORIES.map((c, i) => <button key={c.label} role="tab" aria-selected={i === cat} onClick={() => setCat(i)}><Ico n={c.icon} />{c.label}</button>)}</div>}
-      <div className="topics">{list.map(([k, v]) => <button key={k} aria-pressed={t.id === k} onClick={() => pick(k)}><span style={{ background: t.tone === 'zywe' ? `linear-gradient(120deg, ${vividSet(k).slice(0, 4).join(', ')})` : `linear-gradient(135deg, ${v.pal[0]} 62%, ${v.pal[2]} 62%)` }}><Ico n={v.icons[0]} s={26} /></span>{v.label}</button>)}</div>
+      <div className="topics">{list.map(([k, v]) => <button key={k} aria-pressed={t.id === k} onClick={() => pick(k)}><span style={{ background: t.tone === 'zywe' ? `linear-gradient(120deg, ${vividSet(k).slice(0, 4).join(', ')})` : `linear-gradient(135deg, ${v.pal[0]} 62%, ${v.pal[2]} 62%)` }}>{THUMBS[v.objs[0]] ? <img src={'data:image/webp;base64,' + THUMBS[v.objs[0]]} alt="" /> : <Ico n={v.icons[0]} s={26} />}</span>{v.label}</button>)}</div>
       {!list.length && <p className="hint">Nie ma takiego motywu. Napisz krócej albo wybierz kategorię.</p>}
       {!T && <p className="hint">Motyw zmienia kolory, tło pod kalendarium, podpis na okładce i ilustracje na stronach bez zdjęć. Twoje zdjęcia i wydarzenia zostają.</p>}
     </Sec>

@@ -2,6 +2,7 @@ import type { Metas, Project } from '../types'
 import { ART, buildScene, scaleOf, trimOf } from '../render/scene'
 import { drawPrims, type Bitmap } from '../render/canvas'
 import { drawArt } from '../render/art'
+import { loadObject, loadObjects } from '../render/objects'
 import { primsToSvg } from '../render/svg'
 import { getPhoto } from '../store/db'
 import { MONTHS } from '../core/calendar'
@@ -25,7 +26,8 @@ export const raster: Raster = {
 export async function loadBitmaps(ids: string[], size = ART): Promise<{ get(id: string): Bitmap | undefined; free(): void }> {
   const m = new Map<string, any>()
   for (const id of ids) {
-    if (id.startsWith('art:')) { const { c, g } = canvas(size, size); drawArt(g, size, id); m.set(id, c) }
+    if (id.startsWith('obj:')) { const o = await loadObject(id.slice(4)); if (o) m.set(id, await createImageBitmap(o.blob)) }
+    else if (id.startsWith('art:')) { const T = id.split(':'); if (T[2]) await loadObjects(T[1].replace('!', '')); const { c, g } = canvas(size, size); drawArt(g, size, id); m.set(id, c) }
     else { const r = await getPhoto(id); if (!r) throw new Error('Brak pliku jednego ze zdjęć. Dodaj je ponownie i powtórz eksport.'); m.set(id, await createImageBitmap(r.blob)) }
   }
   return { get: id => m.get(id), free: () => m.forEach(b => b.close ? b.close() : (b.width = b.height = 0)) }
@@ -70,6 +72,7 @@ export async function pageSvg(p: Project, metas: Metas, page: number, bleed: boo
   const S = scaleOf(p), b = bleed ? p.settings.bleed / S : 0, [tw, th] = trimOf(p), sc = buildScene(p, page, metas), map = new Map<string, string>()
   for (const q of sc.prims) if (q.t === 'img' && !map.has(q.src)) {
     if (q.src.startsWith('art:')) { const bm = await loadBitmaps([q.src], 2400); map.set(q.src, (bm.get(q.src) as HTMLCanvasElement).toDataURL('image/jpeg', 0.92)); bm.free() }
+    else if (q.src.startsWith('obj:')) { const o = await loadObject(q.src.slice(4)); if (o) map.set(q.src, await dataUrl(o.blob)) }
     else { const r = await getPhoto(q.src); if (r) map.set(q.src, await dataUrl(r.blob)) }
   }
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${tw + 2 * b * S}mm" height="${th + 2 * b * S}mm" viewBox="${-b} ${-b} ${210 + 2 * b} ${297 + 2 * b}">${primsToSvg(sc.prims, id => map.get(id))}</svg>`

@@ -45,3 +45,13 @@ describe('kolory', () => {
   it('motywy mają czytelny tekst i kolor główny', () => { expect(Object.keys(THEMES).length).toBeGreaterThanOrEqual(10); for (const t of Object.values(THEMES)) { expect(contrast(t.p.text, t.p.paper)).toBeGreaterThanOrEqual(7); expect(contrast(t.p.primary, t.p.paper)).toBeGreaterThanOrEqual(4.5) } })
   it('dominujący kolor zdjęcia trafia do palety', () => { const px = new Uint8ClampedArray(4000); for (let i = 0; i < 1000; i++) px.set(i < 700 ? [30, 90, 160, 255] : [230, 140, 40, 255], i * 4); const p = harmony(dominant(px)); expect(parseInt(p.primary.slice(5), 16)).toBeGreaterThan(parseInt(p.primary.slice(1, 3), 16)); expect(parseInt(p.accent.slice(1, 3), 16)).toBeGreaterThan(parseInt(p.accent.slice(5), 16)); expect(contrast(p.text, p.paper)).toBeGreaterThan(7) })
 })
+
+describe('obiekty 3D motywów', () => {
+  it('każdy obiekt motywu ma plik w docs/obiekty, a pierwszy z nich miniaturę', async () => {
+    const { existsSync } = await import('node:fs'), { TOPICS } = await import('../src/data/topics'), { THUMBS } = await import('../src/data/thumbs')
+    for (const [k, t] of Object.entries(TOPICS)) {
+      expect(new Set(t.objs).size, k).toBe(3); expect(THUMBS[t.objs[0]], k).toBeTruthy()
+      for (const o of t.objs) expect(existsSync(new URL(`../docs/obiekty/${o}.js`, import.meta.url)), o).toBe(true)
+    }
+  })
+})

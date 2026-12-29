@@ -73,3 +73,4 @@ input,select,textarea{font-size:16px!important}.dim{display:none}.toast{bottom:a
 .wcol{display:flex;gap:6px;flex-wrap:wrap}.wcol>button{width:28px;height:28px;min-height:0;padding:0;border-radius:50%;border:1px solid #77797a}
 .cats{display:flex;flex-wrap:wrap;gap:5px}.cats button{min-height:34px;padding:4px 9px;font-size:15px}.cats [aria-selected=true]{background:var(--ink);color:#1d1e1f;font-weight:700}
 .topics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.topics button{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:5px 5px 8px;align-content:start;justify-items:stretch;font-size:14px;line-height:1.15}.topics span{display:grid;place-items:center;height:58px;border-radius:4px;color:#fff}
+.topics span{height:78px}.topics img{max-width:86%;height:66px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(10,5,30,.4))}

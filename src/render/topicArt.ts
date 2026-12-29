@@ -3,8 +3,29 @@ import { fromHsl, hsl, mix } from '../core/color'
 import { pick, vividSet } from '../core/vivid'
 import { icons } from './icons'
 import { drawing, rng } from './drawings'
+import { object } from './objects'
 type C = CanvasRenderingContext2D
 const al = (h: string, a: number) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${a})`
+/** Trzy obiekty 3D motywu jak na zdjęciu produktowym: duży z przodu, dwa mniejsze z tyłu, z miękkim cieniem. Zwraca false, gdy obiekty nie są wczytane. */
+function still(g: C, size: number, id: string, idx: number, halo: string, shade: string): boolean {
+  const O = TOPICS[id].objs.map(k => object(k)); if (O.some(o => !o)) return false
+  const cover = idx === 12, k0 = cover ? 0 : idx, mode = cover ? 0 : idx % 4
+  // [x środka, y podstawy, bok pola, obrót], kolejność od tyłu; ostatni to obiekt główny
+  const L: [number, number, number, number][] = cover ? [[0.31, 0.545, 0.2, -0.05], [0.69, 0.545, 0.2, 0.05], [0.5, 0.58, 0.3, 0]]
+    : mode === 0 ? [[0.19, 0.6, 0.29, -0.06], [0.81, 0.6, 0.29, 0.06], [0.5, 0.665, 0.46, 0]]
+    : mode === 1 ? [[0.62, 0.48, 0.25, 0.05], [0.83, 0.63, 0.29, 0.08], [0.33, 0.65, 0.46, -0.03]]
+    : mode === 2 ? [[0.19, 0.62, 0.33, -0.05], [0.81, 0.62, 0.33, 0.05], [0.5, 0.65, 0.4, 0]]
+    : [[0.38, 0.47, 0.25, -0.05], [0.17, 0.61, 0.28, -0.08], [0.67, 0.66, 0.47, 0.03]]
+  const [hx, hb, hs] = L[2], hy = hb - hs * 0.46, e = g.createRadialGradient(hx, hy, 0, hx, hy, hs * 0.95)
+  e.addColorStop(0, al(halo, 0.85)); e.addColorStop(0.45, al(halo, 0.42)); e.addColorStop(1, al(halo, 0)); g.fillStyle = e; g.fillRect(0, 0, 1, 1)
+  L.forEach(([x, base, s, rot], i) => {
+    const o = O[(k0 + [1, 2, 0][i]) % 3]!, f = Math.min(s * (o.w > o.h * 1.5 ? 1.12 : 1) / o.w, s * 0.89 / o.h), w = o.w * f, h = o.h * f
+    // cień na podłożu
+    g.save(); g.translate(x, base - 0.004); g.scale(1, 0.17); const q = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.62); q.addColorStop(0, al(shade, 0.55)); q.addColorStop(0.55, al(shade, 0.24)); q.addColorStop(1, al(shade, 0)); g.fillStyle = q; g.beginPath(); g.arc(0, 0, w * 0.62, 0, 7); g.fill(); g.restore()
+    g.save(); g.translate(x, base - h / 2); g.rotate(rot); g.imageSmoothingQuality = 'high'; g.shadowColor = al(shade, 0.42); g.shadowBlur = size * s * 0.05; g.shadowOffsetX = size * s * 0.012; g.shadowOffsetY = size * s * 0.022; g.drawImage(o.im, -w / 2, -h / 2, w, h); g.restore()
+  })
+  return true
+}
 /** Plakat tematyczny w kwadracie: rysunek motywu, światło i duże symbole. idx 0-11 = miesiące, 12 = okładka. Każdy miesiąc ma inny układ, symbol i odcień. */
 export function drawTopicArt(g: C, size: number, key: string, idx: number) {
   const id = key.replace('!', ''); if (key !== id) { vividArt(g, size, id, idx); return }
@@ -20,6 +41,8 @@ export function drawTopicArt(g: C, size: number, key: string, idx: number) {
   const D = drawing(T.draw, 100, 100, idx + 1), plan = (k: number, dx: number, dy: number, c: string, o: number, w: number) => { g.save(); g.translate(0.5 + dx, 0.5 + dy); g.scale(k / 100, k / 100); g.translate(-50, -50); g.strokeStyle = al(c, o); for (const s of D) { g.lineWidth = s.sw * w; g.stroke(new Path2D(s.d)) } g.restore() }
   plan(1.55, 0.1 * (idx % 3 - 1), 0.04, '#ffffff', 0.09, 1.6); plan(1, 0, 0, '#ffffff', 0.32, 1)
   const icon = (d: string, x: number, y: number, s: number, c: string, sw = 1.5, rot = 0) => { g.save(); g.translate(x, y); g.rotate(rot); g.scale(s / 24, s / 24); g.translate(-12, -12); g.strokeStyle = c; g.lineWidth = sw; g.stroke(new Path2D(d)); g.restore() }
+  const v = g.createRadialGradient(0.5, 0.45, 0.45, 0.5, 0.5, 0.85); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)')
+  if (TOPICS[id].objs.every(object)) { g.fillStyle = v; g.fillRect(0, 0, 1, 1); still(g, size, id, idx, mix(second, '#ffffff', 0.35), '#04070c'); g.restore(); return }
   // drobne symbole unoszące się w tle
   for (let i = 0; i < 11; i++) { const x = r(), y = 0.08 + r() * 0.84; if (Math.hypot(x - hx, y - hy) < 0.27) continue; icon(ic(i + 1), x, y, 0.045 + r() * 0.05, al('#ffffff', 0.16 + r() * 0.2), 1.6, (r() - 0.5) * 0.7) }
   const disc = (x: number, y: number, R: number, d: string, ring = true) => {
@@ -31,7 +54,7 @@ export function drawTopicArt(g: C, size: number, key: string, idx: number) {
   else if (mode === 1) { icon(ic(0), 0.74, 0.44, 0.62, al('#ffffff', 0.2), 0.7, -0.14); disc(0.3, 0.44, 0.15, ic(0)) }
   else if (mode === 2) { disc(0.5, 0.42, 0.135, ic(0)); disc(0.22, 0.5, 0.085, ic(1), false); disc(0.78, 0.5, 0.085, ic(2), false) }
   else { icon(ic(0), 0.262, 0.462, 0.5, al(acc, 0.95), 1.1, -0.1); icon(ic(0), 0.25, 0.45, 0.5, '#ffffff', 1.1, -0.1); disc(0.74, 0.46, 0.11, ic(1)) }
-  const v = g.createRadialGradient(0.5, 0.45, 0.45, 0.5, 0.5, 0.85); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)'); g.fillStyle = v; g.fillRect(0, 0, 1, 1)
+  g.fillStyle = v; g.fillRect(0, 0, 1, 1)
   g.restore()
 }
 
@@ -50,6 +73,10 @@ function vividArt(g: C, size: number, id: string, idx: number) {
   const D = drawing(T.draw, 100, 100, idx + 1), plan = (k: number, dx: number, dy: number, c: string, o: number, w: number) => { g.save(); g.translate(0.5 + dx, 0.5 + dy); g.scale(k / 100, k / 100); g.translate(-50, -50); g.strokeStyle = al(c, o); for (const s of D) { g.lineWidth = s.sw * w; g.stroke(new Path2D(s.d)) } g.restore() }
   plan(1.03, 0.005, 0.007, near(20, 0.18), 0.16, 1.2); plan(1.03, 0, 0, '#ffffff', 0.5, 1.15)
   const icon = (d: string, x: number, y: number, s: number, c: string, sw = 1.6, rot = 0) => { g.save(); g.translate(x, y); g.rotate(rot); g.scale(s / 24, s / 24); g.translate(-12, -12); g.strokeStyle = c; g.lineWidth = sw; g.stroke(new Path2D(d)); g.restore() }
+  if (TOPICS[id].objs.every(object)) {
+    for (let i = 0; i < 40; i++) { const x = r(), y = 0.1 + r() * 0.5, s = 0.004 + r() * 0.008; g.save(); g.translate(x, y); g.rotate(r() * 6); g.fillStyle = al(i % 3 ? col(i) : '#ffffff', 0.9); g.beginPath(); if (i % 2) g.arc(0, 0, s * 0.7, 0, 7); else g.rect(-s, -s * 0.4, s * 2, s * 0.8); g.fill(); g.restore() }
+    still(g, size, id, idx, '#ffffff', near(10, 0.13)); g.restore(); return
+  }
   const hx = [0.5, 0.33, 0.5, 0.5][mode], hy = idx === 12 ? 0.432 : 0.45, HR = [idx === 12 ? 0.142 : 0.165, 0.155, 0.14, 0.13][mode]
   const drop = (on: boolean) => { g.shadowColor = on ? 'rgba(20,5,40,.38)' : 'transparent'; g.shadowBlur = on ? size * 0.025 : 0; g.shadowOffsetY = on ? size * 0.009 : 0 }
   const coin = (x: number, y: number, R: number, c: string, d: string, rot = 0) => { g.save(); drop(true); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.restore(); const e = g.createLinearGradient(x - R, y - R, x + R, y + R); e.addColorStop(0, mix(c, '#ffffff', 0.18)); e.addColorStop(1, mix(c, '#000000', 0.16)); g.fillStyle = e; g.beginPath(); g.arc(x, y, R * 0.88, 0, 7); g.fill(); icon(d, x, y, R * 1.08, '#ffffff', 1.9, rot) }

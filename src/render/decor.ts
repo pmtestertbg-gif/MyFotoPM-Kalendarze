@@ -16,6 +16,8 @@ export interface Decor { marks: Mark[]; clip: Reg; at: number; over: boolean }
 export function decorOf(p: Project, page: number, els: El[], pal: Palette, bleed: number): Decor | null {
   const t = p.topic, T = t.id ? TOPICS[t.id] : null; if (!T || t.decor === 'brak') return null
   const layout = page < 0 ? p.cover.layout : p.months[page].layout, photoCover = page < 0 && layout === 'gorski'
+  // plakat z obiektami 3D zostaje czysty, symbole kładłyby się na przedmiotach
+  if (photoCover && t.art && !p.cover.photo.id && t.decor !== 'ramka') return null
   let reg = page < 0 ? COVER[layout] : MONTH[layout], at = els[0]?.id === 'bg' && layout !== 'nowoczesny' || (page < 0 && els[0]?.id === 'bg') ? 1 : 0, bg = pal.paper
   if (page >= 0 && layout === 'pelne') { // panel na zdjęciu
     const ps = els.filter(e => (e.id === 'grid' || e.id === 'notes') && !e.hidden); if (!ps.length) return null
@@ -67,5 +69,5 @@ export function badgeEl(p: Project, page: number): El[] {
   // na plakacie motywu emblemat powtarzałby ten sam symbol, więc pojawia się dopiero na zdjęciach
   const st = page < 0 ? p.cover : p.months[page]; if (t.art && st.layout !== 'kolaz' && !slots(st).some(f => f.id)) return []
   const [x, y] = (page < 0 ? BC[p.cover.layout] : BM[p.months[page].layout]) ?? [172, 12]
-  return [{ id: 'emblemat', label: 'Emblemat', type: 'badge', x, y, w: 25, h: 25, icon: T.icons[0] }]
+  return [{ id: 'emblemat', label: 'Emblemat', type: 'badge', x, y, w: 25, h: 25, icon: T.icons[0], obj: T.objs[0] }]
 }

@@ -48,6 +48,6 @@ export interface El {
   text?: string; font?: FontId; bold?: boolean; size?: number; color?: string; align?: 'left' | 'center' | 'right'; ls?: number; edit?: boolean
   photo?: Placement; art?: number; clip?: 'rect' | 'wave' | 'diag' | 'round' | 'arch'; ribbon?: string; over?: ('top' | 'bottom' | 'all')[]; panels?: string[]
   slot?: number; frame?: Pick<Gallery, 'style' | 'width' | 'radius'> & { color: string; bg: string }
-  icon?: string; d?: string; grid?: GridLook; extra?: boolean; hidden?: boolean
+  icon?: string; obj?: string; d?: string; grid?: GridLook; extra?: boolean; hidden?: boolean
 }
 export interface GridLook { lines: 'none' | 'rows' | 'cells'; align: 'center' | 'left'; head: 'plain' | 'bar' | 'line'; numK?: number; onPanel?: boolean }
