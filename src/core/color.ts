@@ -1,4 +1,5 @@
 import { TOPICS } from '../data/topics'
+import { pick, vividOf } from './vivid'
 import type { ColorChoice, Metas, Palette, Project } from '../types'
 type RGB = [number, number, number]
 export const isHex = (s: unknown): s is string => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s)
@@ -98,7 +99,9 @@ export function paletteFor(p: Project, page: number, metas: Metas): Palette {
   const st = page < 0 ? p.cover : p.months[page]
   const c: ColorChoice = st.color ?? p.color
   if (c.mode === 'custom') return finish(c.custom)
-  if (c.mode === 'theme' && c.theme === 'temat') { const t = p.topic.id && TOPICS[p.topic.id]; return t ? T(t.pal[0], t.pal[1], t.pal[2], '#ffffff', t.pal[3]) : THEMES.las.p }
+  if (c.mode === 'theme' && c.theme === 'temat') { const t = p.topic.id && TOPICS[p.topic.id], v = vividOf(p)
+    if (v) { const k = Math.max(0, page), a = pick(v, k); return T(mix(a, '#000000', 0.12), pick(v, k + 1), pick(v, k + 3), '#ffffff', mix('#ffffff', a, 0.13)) }
+    return t ? T(t.pal[0], t.pal[1], t.pal[2], '#ffffff', t.pal[3]) : THEMES.las.p }
   if (c.mode === 'theme') {
     const id = c.theme === 'sezony' ? SEASON_THEME[Math.max(0, page < 0 ? 5 : page)] : c.theme
     return (THEMES[id] ?? THEMES.las).p
@@ -112,4 +115,4 @@ export function paletteFor(p: Project, page: number, metas: Metas): Palette {
   return harmony(m?.colors?.length ? m.colors : ['#2f5d3a', '#d98e2b'])
 }
 /** Ilustracja zastępcza: krajobraz albo – przy wybranym motywie – plakat tematyczny. */
-export const artId = (page: number, p?: Project) => `art:${p?.topic.id && p.topic.art ? p.topic.id + ':' : ''}${page < 0 ? 12 : page}`
+export const artId = (page: number, p?: Project) => `art:${p?.topic.id && p.topic.art ? p.topic.id + (p.topic.tone === 'zywe' ? '!' : '') + ':' : ''}${page < 0 ? 12 : page}`

@@ -6,6 +6,7 @@ import { FONTS, shape, width } from '../src/render/text'
 import { placeMatrix } from '../src/render/image'
 import { ARRANGE, FRAMES, fillSlots, getSlot, setCount, slots } from '../src/render/gallery'
 import { CATEGORIES, TOPICS } from '../src/data/topics'
+import { vividSet } from '../src/core/vivid'
 import { DECORS } from '../src/render/decor'
 import { drawing } from '../src/render/drawings'
 import { icons } from '../src/render/icons'
@@ -56,7 +57,8 @@ describe('motywy tematyczne', () => {
       t.icons.forEach(i => expect(icons[i], `${id}: ${i}`).toBeTruthy()); expect(new Set(t.icons).size).toBe(6)
       const d = drawing(t.draw, 210, 170, 3); expect(d.length, id).toBeGreaterThan(0); d.forEach(s => expect(s.d).not.toMatch(/NaN|undefined|Infinity|e-/))
       t.pal.forEach(c => expect(c).toMatch(/^#[0-9a-f]{6}$/)); t.days?.forEach(([m, day]) => { expect(m).toBeLessThanOrEqual(12); expect(day).toBeLessThanOrEqual(31) })
-      const p = newProject(2027); applyTopic(p, id); const pal = buildScene(p, 4, {}).pal; expect(contrast(pal.primary, pal.paper)).toBeGreaterThanOrEqual(4.5)
+      const p = newProject(2027); applyTopic(p, id); for (const tone of ['zywe', 'spokojne'] as const) { p.topic.tone = tone; for (let i = -1; i < 12; i++) { const { pal } = buildScene(p, i, {}); expect(contrast(pal.primary, pal.paper)).toBeGreaterThanOrEqual(4.5); expect(contrast(pal.text, pal.soft)).toBeGreaterThan(7) } }
+      const v = vividSet(id); expect(new Set(v).size, id).toBe(6)
     }
   })
   it('oprawa leży pod kalendarium i nie zmienia ani jednego tekstu', () => {

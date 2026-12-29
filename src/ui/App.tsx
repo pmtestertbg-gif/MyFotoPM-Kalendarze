@@ -28,7 +28,7 @@ export function App() {
     const h = () => { if (document.visibilityState === 'hidden' && get().save === 'busy') void saveNow() }
     addEventListener('keydown', k); document.addEventListener('visibilitychange', h); return () => { removeEventListener('keydown', k); document.removeEventListener('visibilitychange', h) }
   }, [])
-  useEffect(() => { if (ready && p.topic.art) void ensureTopicArt(p.topic.id) }, [ready, p.topic.id, p.topic.art])
+  useEffect(() => { if (ready && p.topic.art) void ensureTopicArt(p.topic.id && p.topic.id + (p.topic.tone === 'zywe' ? '!' : '')) }, [ready, p.topic.id, p.topic.art, p.topic.tone])
   const go = (i: number) => set({ page: i, sel: null, nav: nav === 'projekt' || nav === 'wydarzenia' || nav === 'eksport' ? 'strona' : nav, view: 'page' }), tool = (n: Nav) => set({ nav: n, panel: nav === n && innerWidth <= 820 ? !panel : true, ...(n === 'wydarzenia' ? { day: null, editEvent: null } : {}) })
   const year = (y: number) => { if (y >= MIN_YEAR && y <= MAX_YEAR) edit(q => { if (q.name === `Kalendarz ${q.year}`) q.name = `Kalendarz ${y}`; q.year = y }, 'year') }
   const has = (i: number) => slots(pageOf(p, i)).some(f => f.id) || pageOf(p, i).extra.length > 0

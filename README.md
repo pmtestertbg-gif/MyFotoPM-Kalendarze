@@ -23,7 +23,7 @@ Projekty i zdjęcia są zapisywane w przeglądarce (IndexedDB) na tym komputerze
 
 ## Motywy tematyczne
 
-Zakładka Motyw: 39 motywów w 7 kategoriach (szpital i zdrowie, produkcja, urząd i prawo, sport, szkoła, służby i natura, usługi i hobby). Motyw zmienia kolory, podpis okładki, tło pod kalendarium (tapeta z ikon, rysunek, znak wodny, ramka) i ilustracje na stronach bez zdjęć. Nowy motyw to jeden wpis w `src/data/topics.ts`; rysunki są w `src/render/drawings.ts`.
+Zakładka Motyw: 39 motywów w 7 kategoriach (szpital i zdrowie, produkcja, urząd i prawo, sport, szkoła, służby i natura, usługi i hobby). Kolorystyka może być żywa (sześć barw, inny kolor każdego miesiąca) albo spokojna. Motyw zmienia kolory, podpis okładki, tło pod kalendarium (tapeta z ikon, rysunek, znak wodny, ramka) i ilustracje na stronach bez zdjęć. Nowy motyw to jeden wpis w `src/data/topics.ts`; rysunki są w `src/render/drawings.ts`.
 
 ## Kilka zdjęć w miesiącu
 

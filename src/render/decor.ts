@@ -2,6 +2,7 @@ import type { El, Mat, Palette, Project } from '../types'
 import { TOPICS } from '../data/topics'
 import { lum, mix } from '../core/color'
 import { slots } from './gallery'
+import { pick, vividOf } from '../core/vivid'
 import { drawing } from './drawings'
 import { icons } from './icons'
 import { mul, rotAt } from './image'
@@ -26,26 +27,33 @@ export function decorOf(p: Project, page: number, els: El[], pal: Palette, bleed
   if (photoCover) at = els.findIndex(e => e.id === 'photo') + 1
   if (!reg) return null
   const [X, Y, W, H] = reg, dark = lum(bg) < 0.25, ink = dark ? '#ffffff' : pal.primary, s = t.strength * (t.decor === 'znak' ? 1 : 1.6), tint = photoCover ? '#ffffff' : mix(bg, ink, Math.min(0.32, dark ? s * 0.9 : s)), strong = photoCover ? '#ffffff' : mix(bg, ink, Math.min(0.75, 0.3 + s * 1.6))
+  // wersja żywa: każdy symbol i linia w innym kolorze motywu, a w rogach miękkie barwne plamy
+  const V = vividOf(p), k0 = Math.max(0, page), col = (k: number, f: number) => !V ? '' : photoCover ? mix(pick(V, k0 + k), '#ffffff', 0.45) : dark ? mix(bg, mix(pick(V, k0 + k), '#ffffff', 0.45), Math.min(0.85, f * 1.3)) : mix(bg, pick(V, k0 + k), Math.min(0.85, f))
+  const T1 = (k: number) => V ? col(k, t.strength * (t.decor === 'znak' ? 2 : 2.6)) : tint, T2 = (k: number) => V ? col(k, 0.55 + t.strength * 1.6) : strong
   const marks: Mark[] = [], ic = (k: number) => icons[T.icons[((k % T.icons.length) + T.icons.length) % T.icons.length]]?.[1] ?? ''
   const put = (d: string, cx: number, cy: number, z: number, color: string, sw: number, rot = 0) => marks.push({ d, sw, color, m: mul(rotAt(rot, cx, cy), [z / 24, 0, 0, z / 24, cx - z / 2, cy - z / 2]) })
+  if (V && !photoCover) {
+    const blob = (x: number, y: number, r: number, k: number) => { const q = r * 0.5523; marks.push({ d: `M${x} ${y - r}C${x + q} ${y - r} ${x + r} ${y - q} ${x + r} ${y}C${x + r} ${y + q} ${x + q} ${y + r} ${x} ${y + r}C${x - q} ${y + r} ${x - r} ${y + q} ${x - r} ${y}C${x - r} ${y - q} ${x - q} ${y - r} ${x} ${y - r}Z`, sw: 0, color: bg, fill: col(k, 0.05 + t.strength * 0.7) }) }
+    blob(X + W * 0.98, Y + H * (Y ? 0.2 : 0.42), 40, 1); blob(X + W * 0.02, Y + H, 46, 2); blob(X + W * 0.74, Y + H * 1.02, 26, 4); if (!Y) blob(X, Y, 44, 3)
+  }
   if (t.decor === 'tapeta') {
     const st = 20; let r = 0
-    for (let y = Y + (Y ? 4 : 0) + st * 0.35; y < Y + H + st / 2; y += st * 0.86, r++) for (let c = 0, x = X + (r % 2 ? st * 0.1 : st * 0.6); x < X + W + st / 2; x += st, c++) put(ic(c + r * 2), x, y, 9, tint, 1.7, ((c * 7 + r * 5) % 5 - 2) * 9)
+    for (let y = Y + (Y ? 4 : 0) + st * 0.35; y < Y + H + st / 2; y += st * 0.86, r++) for (let c = 0, x = X + (r % 2 ? st * 0.1 : st * 0.6); x < X + W + st / 2; x += st, c++) put(ic(c + r * 2), x, y, 9, T1(c * 2 + r * 3), 1.8, ((c * 7 + r * 5) % 5 - 2) * 9)
   } else if (t.decor === 'rysunek') {
     const y = photoCover ? 0 : Y, h = photoCover ? H : H
-    for (const q of drawing(T.draw, W, h, page + 3)) marks.push({ d: q.d, sw: Math.max(0.14, q.sw * 0.55), color: tint, m: [1, 0, 0, 1, X, y] })
+    drawing(T.draw, W, h, page + 3).forEach((q, i) => marks.push({ d: q.d, sw: Math.max(0.14, q.sw * (V ? 0.75 : 0.55)), color: T1(i), m: [1, 0, 0, 1, X, y] }))
   } else if (t.decor === 'znak') {
     const z = Math.min(W * 0.78, H * 0.86), cy = Y + H * (Y ? 0.55 : page < 0 ? 0.5 : 0.66)
-    put(ic(Math.max(0, page)), X + W / 2, cy, z, tint, 0.85, -8)
-    put(ic(page + 2), X + W * 0.1, Y + H * 0.93, 26, tint, 1.1, 12); put(ic(page + 3), X + W * 0.91, cy - z * 0.42, 24, tint, 1.1, -12)
+    put(ic(Math.max(0, page)), X + W / 2, cy, z, T1(0), 0.95, -8)
+    put(ic(page + 2), X + W * 0.1, Y + H * 0.93, 26, T1(2), 1.3, 12); put(ic(page + 3), X + W * 0.91, cy - z * 0.42, 24, T1(3), 1.3, -12)
   } else {
     const inPanel = page >= 0 && layout === 'pelne', i = inPanel ? 1.6 : 5.6, x0 = X + i, x1 = X + W - i, y1 = Y + H - i, y0 = Y ? (inPanel ? Y + i : Y - 40) : i, rr = 4, k = rr * 0.4477
     const frame = (o: number) => { const a = x0 + o, b = x1 - o, c = y0 + o, d = y1 - o; return `M${a + rr} ${c}L${b - rr} ${c}C${b - k} ${c} ${b} ${c + k} ${b} ${c + rr}L${b} ${d - rr}C${b} ${d - k} ${b - k} ${d} ${b - rr} ${d}L${a + rr} ${d}C${a + k} ${d} ${a} ${d - k} ${a} ${d - rr}L${a} ${c + rr}C${a} ${c + k} ${a + k} ${c} ${a + rr} ${c}Z` }
-    marks.push({ d: frame(0), sw: 0.55, color: strong }, { d: frame(1.3), sw: 0.18, color: strong })
+    marks.push({ d: frame(0), sw: V ? 0.9 : 0.55, color: T2(0) }, { d: frame(V ? 1.6 : 1.3), sw: V ? 0.4 : 0.18, color: T2(2) })
     if (!inPanel) { // przerwy w ramce z symbolami motywu
       const gap = (cx: number, cy: number, w: number, h: number) => { if (!photoCover) marks.push({ d: `M${cx - w / 2} ${cy - h / 2}L${cx + w / 2} ${cy - h / 2}L${cx + w / 2} ${cy + h / 2}L${cx - w / 2} ${cy + h / 2}Z`, sw: 0, color: bg, fill: bg }) }
-      const row = (cy: number) => { gap(X + W / 2, cy, 30, 5); [-1, 0, 1].forEach(j => put(ic(page + 1 + j), X + W / 2 + j * 8.6, cy, 5.4, strong, 1.9)) }
-      if (!photoCover) { row(y1 - 0.65); if (!Y) row(y0 + 0.65); const my = Y ? Y + H * 0.56 : Y + H * 0.7; [x0 + 0.65, x1 - 0.65].forEach((x, j) => { gap(x, my, 4, 8); put(ic(page + 3 + j), x, my, 5, strong, 1.9) }) }
+      const row = (cy: number) => { gap(X + W / 2, cy, 30, 5); [-1, 0, 1].forEach(j => put(ic(page + 1 + j), X + W / 2 + j * 8.6, cy, 5.4, T2(j + 2), 1.9)) }
+      if (!photoCover) { row(y1 - 0.65); if (!Y) row(y0 + 0.65); const my = Y ? Y + H * 0.56 : Y + H * 0.7; [x0 + 0.65, x1 - 0.65].forEach((x, j) => { gap(x, my, 4, 8); put(ic(page + 3 + j), x, my, 5, T2(j + 4), 1.9) }) }
     }
   }
   const e = (v: number, b: number) => Math.abs(v - b) < 0.1

@@ -2,6 +2,7 @@ import type { El, Extra, Mat, Metas, Overlay, Palette, Prim, Project } from '../
 import { MONTHS_GEN, WEEKDAYS, WEEKDAYS_FULL, isoWeek, monthGrid } from '../core/calendar'
 import { artId, contrast, lum, mix, paletteFor, readable } from '../core/color'
 import { eventLabel, eventsOn } from '../core/events'
+import { pick, vividOf } from '../core/vivid'
 import { holidaysFor, type Holiday, type HolidayKind } from '../core/holidays'
 import { namesFor } from '../core/namedays'
 import { badgeEl, decorOf } from './decor'
@@ -90,9 +91,14 @@ export function buildScene(p: Project, page: number, metas: Metas): Scene {
   })
   return { prims: c.out, els, warn: c.warn, pal, bleed: b }
 }
+/** Wstążka pod falą; w żywym motywie są trzy, każda w innym kolorze. */
+function ribbons(c: Ctx, e: El, f: { x: number; y: number; w: number; h: number }, m?: Mat) {
+  const v = vividOf(c.p), k = Math.max(0, c.page), l: [number, string][] = v ? [[0.088, pick(v, k + 4)], [0.066, pick(v, k + 2)], [0.042, pick(v, k)]] : [[0.05, e.ribbon!]]
+  for (const [d, fill] of l) c.out.push({ t: 'path', d: shapeD('wave', f.x, f.y, f.w, f.h, f.h * d), fill, m })
+}
 function shape0(c: Ctx, e: El, els: El[], m?: Mat) {
   const f = bled(e, c.b), P = panelRect(e, els)
-  if (e.ribbon) c.out.push({ t: 'path', d: shapeD('wave', f.x, f.y, f.w, f.h, f.h * 0.05), fill: e.ribbon, m })
+  if (e.ribbon) ribbons(c, e, f, m)
   c.out.push({ t: 'path', d: shapeD(e.d, f.x, f.y, f.w, f.h), fill: e.color, m })
   if (P) c.out.push({ t: 'path', d: P, fill: c.pal.paper, m })
 }
@@ -121,7 +127,7 @@ function photo(c: Ctx, e: El, els: El[], m?: Mat) {
   if (e.extra && !meta) { c.out.push({ t: 'path', d: shapeD(e.clip, e.x, e.y, e.w, e.h), fill: c.pal.soft, m }); return }
   const src = meta ? pl.id! : artId(e.art === 12 ? -1 : e.art!, c.p), iw = meta?.w ?? ART, ih = meta?.h ?? ART
   const fr = e.frame && framed(c, e, m), f = fr ? fr.f : bled(e, c.b), A = ART_CROP[e.slot ?? 0], one = (v: number) => Math.max(-1, Math.min(1, v)), at = meta ? pl : { ...pl, zoom: pl.zoom * A[0], px: one(pl.px + A[1]), py: one(pl.py + (c.p.topic.id && c.p.topic.art ? (e.slot ? A[2] + 0.5 : pl.py ? 0 : 0.1) : A[2])) }, over: Overlay[] = []
-  if (e.ribbon) c.out.push({ t: 'path', d: shapeD('wave', f.x, f.y, f.w, f.h, f.h * 0.05), fill: e.ribbon, m })
+  if (e.ribbon) ribbons(c, e, f, m)
   const dark = '#0b0f14'
   for (const o of e.over ?? []) {
     if (o === 'top') over.push({ k: 'grad', x1: 0, y1: f.y, x2: 0, y2: f.y + f.h * 0.34, stops: [[0, dark, 0.5], [1, dark, 0]] })
@@ -185,13 +191,17 @@ function grid(c: Ctx, e: El, m?: Mat) {
   const hol = new Map<number, Holiday[]>()
   for (const h of holidaysFor(p.year)) if (h.m === page && (h.free || (h.kind === 'panstwowe' ? S.state : h.kind === 'religijne' ? S.religious : S.custom))) hol.set(h.d, [...hol.get(h.d) ?? [], h])
   if (look.lines === 'cells') c.out.push({ t: 'path', d: rectD(e.x, g.y, e.w, g.h), fill: paper, m })
-  if (look.head === 'bar') c.out.push({ t: 'path', d: roundD(e.x, e.y, e.w, g.top - 1, 1.2), fill: pal.primary, m })
+  const viv = vividOf(p), bar = (i: number) => mix(pick(viv!, page + i), '#000000', 0.14)
+  if (look.head === 'bar') {
+    if (!viv) c.out.push({ t: 'path', d: roundD(e.x, e.y, e.w, g.top - 1, 1.2), fill: pal.primary, m })
+    else for (let i = 0; i < 7; i++) c.out.push({ t: 'path', d: roundD(g.x + g.cw * i + 0.3, e.y, g.cw - 0.6, g.top - 1, 1.4), fill: bar(i), m })
+  }
   const hs = Math.min(g.top * 0.46, 4.1), hy = e.y + g.top * (look.head === 'bar' ? 0.6 : 0.62)
   const hl = g.cw >= 23 && WEEKDAYS_FULL.every(w => width(fB, hs * 0.8, w) < g.cw - 1.5) && look.lines === 'cells' ? WEEKDAYS_FULL : WEEKDAYS
   const hz = hl === WEEKDAYS ? hs : hs * 0.8
   hl.forEach((d, i) => {
-    const col = i === 6 ? (look.head === 'bar' ? readable('#ffd0d0', pal.primary, 3) : red) : head
-    text(c, d, fB, hz, g.x + g.cw * i + (look.align === 'left' ? 1.8 : g.cw / 2), hy, look.head === 'bar' && lum(pal.primary) > 0.3 ? head : col, look.align === 'left' ? 'left' : 'center', 0, m)
+    const col = viv && look.head === 'bar' ? contrast('#ffffff', bar(i)) >= 3 ? '#ffffff' : '#1b1b1b' : viv && i < 6 ? readable(pick(viv, page + i), paper) : i === 6 ? (look.head === 'bar' ? readable('#ffd0d0', pal.primary, 3) : red) : head
+    text(c, d, fB, hz, g.x + g.cw * i + (look.align === 'left' ? 1.8 : g.cw / 2), hy, !viv && look.head === 'bar' && lum(pal.primary) > 0.3 ? head : col, look.align === 'left' ? 'left' : 'center', 0, m)
   })
   if (look.head === 'line') c.out.push({ t: 'path', d: `M${n2(e.x)} ${n2(g.y - 1.2)}L${n2(e.x + e.w)} ${n2(g.y - 1.2)}`, stroke: pal.primary, sw: 0.35, m })
   const rule = mix(pal.text, paper, 0.78)

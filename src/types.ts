@@ -19,7 +19,7 @@ export interface Settings {
   state: boolean; religious: boolean; custom: boolean; weekNumbers: boolean; notes: boolean; descriptions: boolean; safe: number; bleed: number
 }
 /** Motyw tematyczny: ilustracje, oprawa i emblemat. id = null oznacza zwykły kalendarz. */
-export interface TopicChoice { id: string | null; decor: 'tapeta' | 'rysunek' | 'znak' | 'ramka' | 'brak'; strength: number; badge: boolean; art: boolean }
+export interface TopicChoice { id: string | null; decor: 'tapeta' | 'rysunek' | 'znak' | 'ramka' | 'brak'; strength: number; badge: boolean; art: boolean; tone: 'zywe' | 'spokojne' }
 export interface Project {
   v: 1; id: string; name: string; year: number; format: 'A4' | 'A3'; style: StyleId
   title: string; subtitle: string

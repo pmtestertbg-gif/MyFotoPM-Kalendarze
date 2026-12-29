@@ -17,7 +17,7 @@ export function newProject(year: number, style: StyleId = 'przyrodniczy'): Proje
     v: 1, id: newId(), name: `Kalendarz ${year}`, year, format: 'A4', style, title: 'Kalendarz', subtitle: DEFAULT_SUB,
     cover: page('gorski'), months: Array.from({ length: 12 }, () => page('fala')), events: [],
     settings: { names: true, nameCount: 2, nameSource: 'scienny', customNames: null, customNamesLabel: '', state: true, religious: true, custom: true, weekNumbers: false, notes: true, descriptions: true, safe: 5, bleed: 3 },
-    topic: { id: null, decor: 'tapeta', strength: 0.1, badge: true, art: true },
+    topic: { id: null, decor: 'tapeta', strength: 0.1, badge: true, art: true, tone: 'zywe' },
     color: { mode: 'auto', theme: 'las', custom: { ...THEMES.las.p }, scope: 'month' }, fonts: { ...STYLES[style].fonts }, logo: { kind: 'myfoto', photo: null }, photos: [], created: now, updated: now,
   }
   applyStyle(p, style); return p
@@ -61,7 +61,7 @@ export function normalize(x: any): Project {
     title: str(x.title, b.title, 80), subtitle: str(x.subtitle, '', 160), cover: pg(x.cover, COVER_LAYOUTS, 'gorski'), months: Array.from({ length: 12 }, (_, i) => pg(x.months[i], MONTH_LAYOUTS, 'fala')),
     events: (Array.isArray(x.events) ? x.events : []).slice(0, 1500).map((e: any): CalEvent => { const month = Math.round(num(e?.month, 0, 11, 0)); return { id: idOk(e?.id) ?? newId(), name: str(e?.name, 'Wydarzenie', 80), desc: str(e?.desc, '', 200), month, day: Math.round(num(e?.day, 1, daysInMonth(2024, month), 1)), year: Math.round(num(e?.year, MIN_YEAR, MAX_YEAR, b.year)), yearly: bool(e?.yearly, true), color: col(e?.color, '#7b3f98'), icon: one(e?.icon, icons, 'star'), since: typeof e?.since === 'number' ? Math.round(num(e.since, 1000, MAX_YEAR, b.year)) : null } }),
     settings: { names: bool(s.names, d.names), nameCount: Math.round(num(s.nameCount, 1, 12, 2)), nameSource: s.nameSource === 'wlasne' && !names ? 'scienny' : one(s.nameSource, ['scienny', 'rozszerzony', 'api', 'wlasne'] as const, 'scienny'), customNames: names, customNamesLabel: str(s.customNamesLabel, '', 80), state: bool(s.state, true), religious: bool(s.religious, true), custom: bool(s.custom, true), weekNumbers: bool(s.weekNumbers, false), notes: bool(s.notes, true), descriptions: bool(s.descriptions, true), safe: num(s.safe, 0, 20, 5), bleed: num(s.bleed, 0, 10, 3) },
-    topic: { id: typeof x.topic?.id === 'string' && Object.hasOwn(TOPICS, x.topic.id) ? x.topic.id : null, decor: one(x.topic?.decor, DECORS, 'tapeta'), strength: num(x.topic?.strength, 0.03, 0.25, 0.1), badge: bool(x.topic?.badge, true), art: bool(x.topic?.art, true) },
+    topic: { id: typeof x.topic?.id === 'string' && Object.hasOwn(TOPICS, x.topic.id) ? x.topic.id : null, decor: one(x.topic?.decor, DECORS, 'tapeta'), strength: num(x.topic?.strength, 0.03, 0.25, 0.1), badge: bool(x.topic?.badge, true), art: bool(x.topic?.art, true), tone: one(x.topic?.tone, ['zywe', 'spokojne'] as const, 'zywe') },
     color: { ...choice(x.color), scope: one(x.color?.scope, ['month', 'global'] as const, 'month') }, fonts: { title: one<FontId>(x.fonts?.title, FONTS, 'Kaushan'), body: one<FontId>(x.fonts?.body, FONTS, 'Barlow'), grid: one<FontId>(x.fonts?.grid, FONTS, 'Lato') },
     logo: { kind: one(x.logo?.kind, ['myfoto', 'image', 'none'] as const, 'myfoto'), photo: idOk(x.logo?.photo) }, photos: (Array.isArray(x.photos) ? x.photos : []).map(idOk).filter(Boolean) as string[], created: num(x.created, 0, 1e14, Date.now()), updated: num(x.updated, 0, 1e14, Date.now()),
   }
