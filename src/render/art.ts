@@ -1,4 +1,5 @@
 /** Dwanaście rysowanych krajobrazów (plus okładka), które wypełniają kalendarz, dopóki użytkownik nie doda własnych zdjęć. */
+import { drawTopicArt } from './topicArt'
 type C = CanvasRenderingContext2D
 interface A { sky: [number, string][]; sun?: [number, number, number, string]; moon?: boolean; far: string[]; land: string; pine: string; lake?: string; snow?: boolean; flowers?: string[]; leaves?: string[]; peak?: boolean; stars?: boolean; cabin?: boolean; boat?: boolean; pier?: boolean; mist?: number; rays?: boolean; blossom?: boolean }
 const S: A[] = [
@@ -18,7 +19,11 @@ const S: A[] = [
 ]
 const rng = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const al = (h: string, a: number) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${a})`
-export function drawArt(g: C, size: number, idx: number) {
+export function drawArt(g: C, size: number, id: string) {
+  const [, a1, a2] = id.split(':'); if (a2) { drawTopicArt(g, size, a1, +a2); return }
+  landscape(g, size, +a1)
+}
+function landscape(g: C, size: number, idx: number) {
   const a = S[idx], r = rng(idx * 977 + 5)
   g.save(); g.scale(size, size)
   const lg = (y0: number, y1: number, st: [number, string][]) => { const q = g.createLinearGradient(0, y0, 0, y1); st.forEach(s => q.addColorStop(s[0], s[1])); return q }

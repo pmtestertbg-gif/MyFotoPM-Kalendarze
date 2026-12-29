@@ -1,6 +1,8 @@
 import type { CalEvent, ColorChoice, Extra, FontId, Gallery, Override, PageState, Palette, Placement, Project, StyleId } from '../types'
 import { MAX_YEAR, MIN_YEAR, daysInMonth } from '../core/calendar'
 import { THEMES, isHex } from '../core/color'
+import { TOPICS } from '../data/topics'
+import { DECORS } from '../render/decor'
 import { FONTS } from '../render/text'
 import { COVER_LAYOUTS, MONTH_LAYOUTS, STYLES } from '../render/layouts'
 import { ARRANGE, FRAMES, MAX_PHOTOS, newGallery } from '../render/gallery'
@@ -8,12 +10,14 @@ import { icons } from '../render/scene'
 export const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 export const placement = (id: string | null = null): Placement => ({ id, zoom: 1, px: 0, py: 0, rot: 0 })
 const page = (layout: string): PageState => ({ layout, photo: placement(), more: [], gallery: newGallery(), ov: {}, extra: [], notes: '', color: null })
+export const DEFAULT_SUB = 'Natura • Podróże • Fotografia'
 export function newProject(year: number, style: StyleId = 'przyrodniczy'): Project {
   const now = Date.now()
   const p: Project = {
-    v: 1, id: newId(), name: `Kalendarz ${year}`, year, format: 'A4', style, title: 'Kalendarz', subtitle: 'Natura • Podróże • Fotografia',
+    v: 1, id: newId(), name: `Kalendarz ${year}`, year, format: 'A4', style, title: 'Kalendarz', subtitle: DEFAULT_SUB,
     cover: page('gorski'), months: Array.from({ length: 12 }, () => page('fala')), events: [],
     settings: { names: true, nameCount: 2, nameSource: 'scienny', customNames: null, customNamesLabel: '', state: true, religious: true, custom: true, weekNumbers: false, notes: true, descriptions: true, safe: 5, bleed: 3 },
+    topic: { id: null, decor: 'tapeta', strength: 0.1, badge: true, art: true },
     color: { mode: 'auto', theme: 'las', custom: { ...THEMES.las.p }, scope: 'month' }, fonts: { ...STYLES[style].fonts }, logo: { kind: 'myfoto', photo: null }, photos: [], created: now, updated: now,
   }
   applyStyle(p, style); return p
@@ -37,7 +41,7 @@ export function normalize(x: any): Project {
   const b = newProject(Math.round(num(x.year, MIN_YEAR, MAX_YEAR, 2027)))
   const place = (o: any): Placement => ({ id: idOk(o?.id), zoom: num(o?.zoom, 1, 8, 1), px: num(o?.px, -1, 1, 0), py: num(o?.py, -1, 1, 0), rot: num(o?.rot, -180, 180, 0) })
   const pal = (o: any, d: Palette): Palette => ({ primary: col(o?.primary, d.primary), secondary: col(o?.secondary, d.secondary), accent: col(o?.accent, d.accent), text: col(o?.text, d.text), paper: col(o?.paper, d.paper), soft: col(o?.soft, d.soft) })
-  const choice = (o: any): ColorChoice => ({ mode: one(o?.mode, ['auto', 'theme', 'custom'] as const, 'auto'), theme: o?.theme === 'sezony' ? 'sezony' : one(o?.theme, THEMES, 'las'), custom: pal(o?.custom, THEMES.las.p) })
+  const choice = (o: any): ColorChoice => ({ mode: one(o?.mode, ['auto', 'theme', 'custom'] as const, 'auto'), theme: o?.theme === 'sezony' || o?.theme === 'temat' ? o.theme : one(o?.theme, THEMES, 'las'), custom: pal(o?.custom, THEMES.las.p) })
   const box = (o: any) => ({ x: num(o?.x, -400, 400, 20), y: num(o?.y, -400, 600, 20), w: num(o?.w, 2, 600, 40), h: num(o?.h, 2, 800, 20), rot: num(o?.rot, -180, 180, 0) })
   const ov = (o: any): Override => {
     const r: Override = {}
@@ -57,9 +61,16 @@ export function normalize(x: any): Project {
     title: str(x.title, b.title, 80), subtitle: str(x.subtitle, '', 160), cover: pg(x.cover, COVER_LAYOUTS, 'gorski'), months: Array.from({ length: 12 }, (_, i) => pg(x.months[i], MONTH_LAYOUTS, 'fala')),
     events: (Array.isArray(x.events) ? x.events : []).slice(0, 1500).map((e: any): CalEvent => { const month = Math.round(num(e?.month, 0, 11, 0)); return { id: idOk(e?.id) ?? newId(), name: str(e?.name, 'Wydarzenie', 80), desc: str(e?.desc, '', 200), month, day: Math.round(num(e?.day, 1, daysInMonth(2024, month), 1)), year: Math.round(num(e?.year, MIN_YEAR, MAX_YEAR, b.year)), yearly: bool(e?.yearly, true), color: col(e?.color, '#7b3f98'), icon: one(e?.icon, icons, 'star'), since: typeof e?.since === 'number' ? Math.round(num(e.since, 1000, MAX_YEAR, b.year)) : null } }),
     settings: { names: bool(s.names, d.names), nameCount: Math.round(num(s.nameCount, 1, 12, 2)), nameSource: s.nameSource === 'wlasne' && !names ? 'scienny' : one(s.nameSource, ['scienny', 'rozszerzony', 'api', 'wlasne'] as const, 'scienny'), customNames: names, customNamesLabel: str(s.customNamesLabel, '', 80), state: bool(s.state, true), religious: bool(s.religious, true), custom: bool(s.custom, true), weekNumbers: bool(s.weekNumbers, false), notes: bool(s.notes, true), descriptions: bool(s.descriptions, true), safe: num(s.safe, 0, 20, 5), bleed: num(s.bleed, 0, 10, 3) },
+    topic: { id: typeof x.topic?.id === 'string' && Object.hasOwn(TOPICS, x.topic.id) ? x.topic.id : null, decor: one(x.topic?.decor, DECORS, 'tapeta'), strength: num(x.topic?.strength, 0.03, 0.25, 0.1), badge: bool(x.topic?.badge, true), art: bool(x.topic?.art, true) },
     color: { ...choice(x.color), scope: one(x.color?.scope, ['month', 'global'] as const, 'month') }, fonts: { title: one<FontId>(x.fonts?.title, FONTS, 'Kaushan'), body: one<FontId>(x.fonts?.body, FONTS, 'Barlow'), grid: one<FontId>(x.fonts?.grid, FONTS, 'Lato') },
     logo: { kind: one(x.logo?.kind, ['myfoto', 'image', 'none'] as const, 'myfoto'), photo: idOk(x.logo?.photo) }, photos: (Array.isArray(x.photos) ? x.photos : []).map(idOk).filter(Boolean) as string[], created: num(x.created, 0, 1e14, Date.now()), updated: num(x.updated, 0, 1e14, Date.now()),
   }
+}
+/** Wybór motywu: kolory i podpis okładki dopasowują się, zdjęcia i układy zostają. Własny podpis nie jest zmieniany. */
+export function applyTopic(p: Project, id: string | null) {
+  const known = [DEFAULT_SUB, ...Object.values(TOPICS).map(t => t.sub)], own = !known.includes(p.subtitle)
+  p.topic.id = id; if (!own) p.subtitle = id ? TOPICS[id].sub : DEFAULT_SUB
+  if (id) { p.color.mode = 'theme'; p.color.theme = 'temat' } else if (p.color.theme === 'temat') { p.color.mode = 'auto'; p.color.theme = 'las' }
 }
 export function photoRefs(p: Project): Set<string> {
   const s = new Set(p.photos)

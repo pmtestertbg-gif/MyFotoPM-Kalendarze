@@ -55,7 +55,7 @@ export async function buildPdf(p: Project, metas: Metas, o: PdfOptions, env: Env
     for (let i = 0; i < sc.prims.length; i++) {
       const q: Prim = sc.prims[i]
       if (env.aborted?.()) { bm.free(); throw new Error('Przerwano eksport.') }
-      const wrap = q.m ? `q ${q.m.map(n).join(' ')} cm ` : ''
+      const cut = q.t === 'path' && q.clip, wrap = q.m || cut ? `q ${cut ? ops(cut) + 'W n ' : ''}${q.m ? q.m.map(n).join(' ') + ' cm ' : ''}` : ''
       if (q.t === 'path') {
         const s = q.m ? Math.hypot(q.m[0], q.m[1]) : 1, fine = !!q.txt || (q.sw ?? 9) * s < 1
         c += wrap + (q.fill ? col(q.fill, false, fine) + ' ' : '') + (q.stroke ? `${col(q.stroke, true, fine)} ${n(q.sw ?? 0.2)} w 1 J 1 j ` : '') + ops(q.d) + (q.fill && q.stroke ? 'B' : q.fill ? 'f' : 'S') + (wrap ? ' Q' : '') + '\n'

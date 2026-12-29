@@ -8,12 +8,13 @@ export function drawImagePrim(ctx: C2D, p: Prim & { t: 'img' }, bmp: Bitmap | un
   if (bmp) { ctx.save(); ctx.transform(...p.im); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bmp, 0, 0, p.iw, p.ih); ctx.restore() }
   for (const o of p.over) {
     if (o.k === 'fill') { ctx.fillStyle = px(o.color, o.op); ctx.fill(new Path2D(o.d)) }
+    else if (o.k === 'line') { ctx.save(); if (o.m) ctx.transform(...o.m); ctx.strokeStyle = px(o.color, o.op); ctx.lineWidth = o.sw; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(new Path2D(o.d)); ctx.restore() }
     else { const g = ctx.createLinearGradient(o.x1, o.y1, o.x2, o.y2); for (const s of o.stops) g.addColorStop(s[0], px(s[1], s[2])); ctx.fillStyle = g; ctx.fillRect(p.x, p.y, p.w, p.h) }
   }
 }
 export function drawPrims(ctx: C2D, prims: Prim[], bmp: (id: string) => Bitmap | undefined) {
   for (const p of prims) {
-    ctx.save(); if (p.m) ctx.transform(...p.m)
+    ctx.save(); if (p.t === 'path' && p.clip) ctx.clip(new Path2D(p.clip)); if (p.m) ctx.transform(...p.m)
     if (p.t === 'path') {
       const d = new Path2D(p.d)
       if (p.fill) { ctx.fillStyle = p.fill; ctx.fill(d) }

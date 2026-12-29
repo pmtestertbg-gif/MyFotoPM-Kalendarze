@@ -10,6 +10,6 @@ export const PageView = memo(function PageView({ p, page, metas, bleed = 0, labe
 }, (a, b) => a.page === b.page && a.metas === b.metas && a.bleed === b.bleed && same(a.p, b.p, a.page))
 function same(a: Project, b: Project, i: number) {
   if (a === b) return true
-  if (a.year !== b.year || a.format !== b.format || a.title !== b.title || a.subtitle !== b.subtitle || a.events !== b.events || a.settings !== b.settings || a.color !== b.color || a.fonts !== b.fonts || a.logo !== b.logo || a.cover !== b.cover) return false
+  if (a.year !== b.year || a.format !== b.format || a.title !== b.title || a.subtitle !== b.subtitle || a.events !== b.events || a.settings !== b.settings || a.color !== b.color || a.topic !== b.topic || a.fonts !== b.fonts || a.logo !== b.logo || a.cover !== b.cover) return false
   return i < 0 ? a.months === b.months : a.months[i] === b.months[i]
 }

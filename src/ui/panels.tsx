@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CalEvent, El, Gallery, NameSource, Palette, Project, StyleId } from '../types'
+import { TOPICS } from '../data/topics'
 import { MONTHS, MONTHS_GEN, WEEKDAYS_FULL, daysInMonth, weekday } from '../core/calendar'
 import { THEMES, artId, contrast, paletteFor } from '../core/color'
 import { eventLabel } from '../core/events'
@@ -116,7 +117,7 @@ function Inspector({ e }: { e: El }) {
     {ex?.kind === 'photo' && <><Range l="Powiększenie" v={ex.photo.zoom} min={1} max={5} step={0.01} f={v => Math.round(v * 100) + '%'} on={v => edit(q => { pageOf(q, page).extra.find(z => z.id === e.id)!.photo.zoom = v }, 'xz' + e.id)} />
       <Range l="Kadr w poziomie" v={ex.photo.px} min={-1} max={1} step={0.02} f={v => Math.round(v * 100) + '%'} on={v => edit(q => { pageOf(q, page).extra.find(z => z.id === e.id)!.photo.px = v }, 'xx' + e.id)} /><Range l="Kadr w pionie" v={ex.photo.py} min={-1} max={1} step={0.02} f={v => Math.round(v * 100) + '%'} on={v => edit(q => { pageOf(q, page).extra.find(z => z.id === e.id)!.photo.py = v }, 'xy' + e.id)} />
       <Check l="Zaokrąglone rogi" v={ex.round} on={v => edit(q => { pageOf(q, page).extra.find(z => z.id === e.id)!.round = v })} />{!ex.photo.id || !metas[ex.photo.id] ? <p className="hint">Brak pliku zdjęcia.</p> : null}</>}
-    {(e.type === 'text' || e.type === 'icon' || e.type === 'logo' || e.type === 'notes') && !(e.type === 'logo' && p.logo.kind === 'image') && <ColorPick v={e.color!} on={c => up({ color: c }, 'cl')} />}
+    {(e.type === 'text' || e.type === 'icon' || e.type === 'logo' || e.type === 'notes' || e.type === 'badge') && !(e.type === 'logo' && p.logo.kind === 'image') && <ColorPick v={e.color ?? '#7b3f98'} on={c => up({ color: c }, 'cl')} />}
     {e.type === 'grid' && <p className="hint">Kliknij dzień, żeby dodać do niego wydarzenie. Przeciągnij siatkę lub jej rogi, żeby zmienić położenie i rozmiar.</p>}
     {e.type !== 'grid' && e.id !== 'photo' && (slotOf(e.id) < 0 || frame) && <Range l="Obrót elementu" v={e.rot ?? 0} min={-180} max={180} step={1} f={v => v + '°'} on={v => up({ rot: v }, 'ro')} />}
     <div className="btns">{ex ? <button onClick={() => { edit(q => { const s = pageOf(q, page); s.extra = s.extra.filter(x => x.id !== e.id) }); set({ sel: null }) }}><Ico n="trash" />Usuń</button> : <><button onClick={() => { up({ hidden: true }); set({ sel: null }) }}>Ukryj</button>{pageOf(p, page).ov[e.id] && <button onClick={() => edit(q => { delete pageOf(q, page).ov[e.id] })}><Ico n="undo" />Przywróć</button>}
@@ -177,13 +178,13 @@ const IconPickForm = IconPick
 const PL: [keyof Palette, string][] = [['primary', 'Główny'], ['secondary', 'Uzupełniający'], ['accent', 'Akcent'], ['text', 'Tekst'], ['paper', 'Papier'], ['soft', 'Tło']]
 export function ColorsPanel() {
   const p = useApp(s => s.project), page = useApp(s => s.page), metas = useApp(s => s.metas), st = pageOf(p, page), own = !!st.color, c = st.color ?? p.color, pal = paletteFor(p, page, metas), up = (f: (c: typeof p.color) => void, k = '') => edit(q => { f((pageOf(q, page).color ?? q.color) as any) }, k)
-  const src = metas[st.photo.id ?? ''] ?? metas[artId(page)]
+  const src = metas[st.photo.id ?? ''] ?? metas[artId(page, p)]
   return <>
     <Sec t="Skąd wziąć kolory"><Seg label="Tryb kolorów" v={c.mode} o={{ auto: 'Ze zdjęcia', theme: 'Motyw', custom: 'Własne' }} on={m => up(x => { if (m === 'custom') x.custom = { ...pal }; x.mode = m })} />
       {c.mode === 'auto' && <><p className="hint">Program odczytuje dominujące kolory zdjęcia i dobiera do nich paletę.</p><div className="dom">{src?.colors.map((k, i) => <i key={i} style={{ background: k }} />)}</div></>}
       {c.mode === 'auto' && !own && <Seg label="Zakres" v={p.color.scope} o={{ month: 'Każdy miesiąc osobno', global: 'Wszystko jak okładka' }} on={v => edit(q => { q.color.scope = v })} />}
       <Check l={`Osobne kolory tylko dla strony „${pname(page)}”`} v={own} on={v => edit(q => { pageOf(q, page).color = v ? { mode: q.color.mode, theme: q.color.theme, custom: { ...pal } } : null })} /></Sec>
-    {c.mode === 'theme' && <Sec t="Gotowe motywy"><div className="themes"><button aria-pressed={c.theme === 'sezony'} onClick={() => up(x => { x.theme = 'sezony' })}><span>{['zima', 'las', 'jezioro', 'jesien'].map(t => <i key={t} style={{ background: THEMES[t].p.primary }} />)}</span>Pory roku</button>{Object.entries(THEMES).map(([k, t]) => <button key={k} aria-pressed={c.theme === k} onClick={() => up(x => { x.theme = k })}><span>{[t.p.primary, t.p.secondary, t.p.accent, t.p.paper].map((q, i) => <i key={i} style={{ background: q }} />)}</span>{t.label}</button>)}</div></Sec>}
+    {c.mode === 'theme' && <Sec t="Gotowe motywy"><div className="themes">{p.topic.id && <button aria-pressed={c.theme === 'temat'} onClick={() => up(x => { x.theme = 'temat' })}><span>{TOPICS[p.topic.id].pal.map((q, i) => <i key={i} style={{ background: q }} />)}</span>{TOPICS[p.topic.id].label}</button>}<button aria-pressed={c.theme === 'sezony'} onClick={() => up(x => { x.theme = 'sezony' })}><span>{['zima', 'las', 'jezioro', 'jesien'].map(t => <i key={t} style={{ background: THEMES[t].p.primary }} />)}</span>Pory roku</button>{Object.entries(THEMES).map(([k, t]) => <button key={k} aria-pressed={c.theme === k} onClick={() => up(x => { x.theme = k })}><span>{[t.p.primary, t.p.secondary, t.p.accent, t.p.paper].map((q, i) => <i key={i} style={{ background: q }} />)}</span>{t.label}</button>)}</div></Sec>}
     <Sec t={`Paleta strony „${pname(page)}”`}><ul className="pal">{PL.map(([k, l]) => { const r = k === 'paper' || k === 'soft' ? null : contrast(pal[k], pal.paper); return <li key={k}><input type="color" aria-label={l} disabled={c.mode !== 'custom'} value={c.mode === 'custom' ? c.custom[k] : pal[k]} onChange={e => up(x => { x.custom[k] = e.target.value }, 'cc' + k)} /><span>{l}<small>{pal[k]}</small></span>{r && <em className={r >= 4.5 ? 'good' : r >= 3 ? 'mid' : 'bad'}>kontrast {r.toFixed(1).replace('.', ',')}</em>}</li> })}</ul><p className="hint">Tekst i kolor główny są w razie potrzeby przyciemniane lub rozjaśniane, żeby dały się przeczytać na papierze.{c.mode !== 'custom' && ' Aby zmieniać kolory ręcznie, wybierz „Własne”.'}</p></Sec>
   </>
 }

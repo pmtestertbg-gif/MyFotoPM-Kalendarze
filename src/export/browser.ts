@@ -25,7 +25,7 @@ export const raster: Raster = {
 export async function loadBitmaps(ids: string[], size = ART): Promise<{ get(id: string): Bitmap | undefined; free(): void }> {
   const m = new Map<string, any>()
   for (const id of ids) {
-    if (id.startsWith('art:')) { const { c, g } = canvas(size, size); drawArt(g, size, +id.slice(4)); m.set(id, c) }
+    if (id.startsWith('art:')) { const { c, g } = canvas(size, size); drawArt(g, size, id); m.set(id, c) }
     else { const r = await getPhoto(id); if (!r) throw new Error('Brak pliku jednego ze zdjęć. Dodaj je ponownie i powtórz eksport.'); m.set(id, await createImageBitmap(r.blob)) }
   }
   return { get: id => m.get(id), free: () => m.forEach(b => b.close ? b.close() : (b.width = b.height = 0)) }

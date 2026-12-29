@@ -21,6 +21,10 @@ npm run build    # tworzy docs/index.html
 
 Projekty i zdjęcia są zapisywane w przeglądarce (IndexedDB) na tym komputerze i nigdzie nie są wysyłane. Każda przeglądarka i każdy adres strony mają osobny magazyn. Do przenoszenia i kopii służą przyciski w zakładce Projekt: „Pobierz projekt” (plik ZIP ze zdjęciami w oryginalnej jakości), „Kopia wszystkich” i „Wczytaj z pliku”.
 
+## Motywy tematyczne
+
+Zakładka Motyw: 39 motywów w 7 kategoriach (szpital i zdrowie, produkcja, urząd i prawo, sport, szkoła, służby i natura, usługi i hobby). Motyw zmienia kolory, podpis okładki, tło pod kalendarium (tapeta z ikon, rysunek, znak wodny, ramka) i ilustracje na stronach bez zdjęć. Nowy motyw to jeden wpis w `src/data/topics.ts`; rysunki są w `src/render/drawings.ts`.
+
 ## Kilka zdjęć w miesiącu
 
 Na stronie miesiąca wybierz „Ile zdjęć w miesiącu” (1–6), rozkład i obwódkę (gładka, podwójna, passe-partout, polaroid). Można też zaznaczyć kilka plików naraz – ramki utworzą się same. Każde zdjęcie ma własny kadr.

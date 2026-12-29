@@ -18,10 +18,13 @@ export interface Settings {
   names: boolean; nameCount: number; nameSource: NameSource; customNames: string[][] | null; customNamesLabel: string
   state: boolean; religious: boolean; custom: boolean; weekNumbers: boolean; notes: boolean; descriptions: boolean; safe: number; bleed: number
 }
+/** Motyw tematyczny: ilustracje, oprawa i emblemat. id = null oznacza zwykły kalendarz. */
+export interface TopicChoice { id: string | null; decor: 'tapeta' | 'rysunek' | 'znak' | 'ramka' | 'brak'; strength: number; badge: boolean; art: boolean }
 export interface Project {
   v: 1; id: string; name: string; year: number; format: 'A4' | 'A3'; style: StyleId
   title: string; subtitle: string
   cover: PageState; months: PageState[]; events: CalEvent[]; settings: Settings
+  topic: TopicChoice
   color: ColorChoice & { scope: 'month' | 'global' }
   fonts: { title: FontId; body: FontId; grid: FontId }
   logo: { kind: 'myfoto' | 'image' | 'none'; photo: string | null }
@@ -33,13 +36,14 @@ export type Mat = [number, number, number, number, number, number]
 export type Overlay =
   | { k: 'grad'; x1: number; y1: number; x2: number; y2: number; stops: [number, string, number][] }
   | { k: 'fill'; d: string; color: string; op: number }
+  | { k: 'line'; d: string; color: string; op: number; sw: number; m?: Mat }
 /** Jedna lista prymitywów zasila podgląd, PNG/JPG, SVG i PDF – stąd zgodność podglądu z wydrukiem. */
 export type Prim =
-  | { t: 'path'; d: string; fill?: string; stroke?: string; sw?: number; m?: Mat; txt?: boolean }
+  | { t: 'path'; d: string; fill?: string; stroke?: string; sw?: number; m?: Mat; txt?: boolean; clip?: string }
   | { t: 'text'; s: string; font: string; size: number; x: number; y: number; fill: string; ls?: number; m?: Mat }
   | { t: 'img'; src: string; clip: string; x: number; y: number; w: number; h: number; im: Mat; iw: number; ih: number; over: Overlay[]; alpha: boolean; m?: Mat }
 export interface El {
-  id: string; label: string; type: 'photo' | 'text' | 'grid' | 'logo' | 'icon' | 'notes' | 'shape'
+  id: string; label: string; type: 'photo' | 'text' | 'grid' | 'logo' | 'icon' | 'notes' | 'shape' | 'badge'
   x: number; y: number; w: number; h: number; rot?: number
   text?: string; font?: FontId; bold?: boolean; size?: number; color?: string; align?: 'left' | 'center' | 'right'; ls?: number; edit?: boolean
   photo?: Placement; art?: number; clip?: 'rect' | 'wave' | 'diag' | 'round' | 'arch'; ribbon?: string; over?: ('top' | 'bottom' | 'all')[]; panels?: string[]

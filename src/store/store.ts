@@ -7,7 +7,7 @@ import { dominant } from '../core/color'
 import * as db from './db'
 import { newProject, normalize, photoRefs } from './project'
 
-export type Nav = 'projekt' | 'strona' | 'zdjecia' | 'wydarzenia' | 'kolory' | 'czcionki' | 'eksport'
+export type Nav = 'projekt' | 'motyw' | 'strona' | 'zdjecia' | 'wydarzenia' | 'kolory' | 'czcionki' | 'eksport'
 interface State {
   project: Project; metas: Metas; page: number; sel: string | null; nav: Nav; view: 'page' | 'all'; zoom: number; guides: boolean; spiral: boolean; frameMode: boolean
   save: 'ok' | 'busy' | 'memory' | 'error'; toast: { msg: string; bad?: boolean } | null; projects: Project[]; ready: boolean; day: [number, number] | null; editEvent: string | null; panel: boolean
@@ -55,13 +55,22 @@ export async function openProject(p: Project) {
   await loadMetas(p); past = []; future = []; lastKey = ''
   set({ project: p, page: -1, sel: null, view: 'page' }); remember(p.id)
 }
-export async function boot() {
+async function makeArt(pre: string) {
   for (let i = 0; i < 13; i++) {
-    const c = document.createElement('canvas'); c.width = c.height = 1100; const g = c.getContext('2d')!; drawArt(g, 1100, i)
+    const c = document.createElement('canvas'); c.width = c.height = 1100; const g = c.getContext('2d')!; drawArt(g, 1100, pre + i)
     const t = document.createElement('canvas'); t.width = t.height = 56; const q = t.getContext('2d', { willReadFrequently: true })!; q.drawImage(c, 0, 0, 56, 56)
     const colors = dominant(q.getImageData(0, 0, 56, 56).data), url = await new Promise<string>(ok => c.toBlob(b => ok(b ? URL.createObjectURL(b) : c.toDataURL()), 'image/jpeg', 0.9))
-    S.metas['art:' + i] = { id: 'art:' + i, name: '', w: ART, h: ART, alpha: false, colors, url, bytes: 0 }
+    S.metas[pre + i] = { id: pre + i, name: '', w: ART, h: ART, alpha: false, colors, url, bytes: 0 }
   }
+}
+/** Plakaty wybranego motywu powstają dopiero przy pierwszym użyciu. */
+const busyArt = new Set<string>()
+export async function ensureTopicArt(id: string | null) {
+  if (!id || busyArt.has(id)) return; busyArt.add(id)
+  await new Promise(r => setTimeout(r, 0)); await makeArt(`art:${id}:`); set({ metas: { ...S.metas } })
+}
+export async function boot() {
+  await makeArt('art:')
   S = { ...S, metas: { ...S.metas } }
   try {
     const all = (await db.listProjects()).map(p => { try { return normalize(p) } catch { return null } }).filter(Boolean) as Project[]

@@ -52,7 +52,7 @@ export function Stage() {
     }
     const W = d.mode.includes('w'), N = d.mode.includes('n'); let w = Math.max(6, e.w + (W ? -dx : dx)), h = Math.max(4, e.h + (N ? -dy : dy)); const o: Override = {}
     if (e.type === 'text') { const k = Math.max(0.15, w / e.w); w = e.w * k; h = e.h * k; o.size = e.size! * k }
-    else if (e.type === 'logo' || e.type === 'icon') { const k = w / e.w; h = e.h * k }
+    else if (e.type === 'logo' || e.type === 'icon' || e.type === 'badge') { const k = w / e.w; h = e.h * k }
     patchEl(page, e, { ...o, w, h, x: W ? e.x + e.w - w : e.x, y: N ? e.y + e.h - h : e.y }, d.key)
   }
   const up = (ev: React.PointerEvent) => {

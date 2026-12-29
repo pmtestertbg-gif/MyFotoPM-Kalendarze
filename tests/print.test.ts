@@ -5,7 +5,12 @@ import { buildScene, trimOf } from '../src/render/scene'
 import { FONTS, shape, width } from '../src/render/text'
 import { placeMatrix } from '../src/render/image'
 import { ARRANGE, FRAMES, fillSlots, getSlot, setCount, slots } from '../src/render/gallery'
-import { newProject, normalize } from '../src/store/project'
+import { CATEGORIES, TOPICS } from '../src/data/topics'
+import { DECORS } from '../src/render/decor'
+import { drawing } from '../src/render/drawings'
+import { icons } from '../src/render/icons'
+import { contrast } from '../src/core/color'
+import { DEFAULT_SUB, applyTopic, newProject, normalize } from '../src/store/project'
 import { SLUG, buildPdf, type Env, type PdfKind } from '../src/export/pdf'
 import { toCmyk } from '../src/export/cmyk'
 import type { Metas, StyleId } from '../src/types'
@@ -44,11 +49,30 @@ describe('kilka zdjęć w miesiącu', () => {
   it('kilka plików naraz samo tworzy ramki i nie kasuje dodanych wcześniej', () => { const m = newProject(2027).months[0]; fillSlots(m, ['aaaa', 'bbbb', 'cccc', 'dddd'], 0); expect(m.gallery.n).toBe(4); expect(slots(m).map(f => f.id)).toEqual(['aaaa', 'bbbb', 'cccc', 'dddd']); setCount(m, 2); setCount(m, 4); expect(getSlot(m, 3).id).toBe('dddd') })
   it('starszy projekt bez zestawów otwiera się z jednym zdjęciem, nowy zapisuje się w całości', () => { const p = newProject(2027) as any; for (const s of [p.cover, ...p.months]) { delete s.more; delete s.gallery } expect(normalize(p).months[3].gallery.n).toBe(1); const q = newProject(2027); fillSlots(q.months[2], ['aaaa', 'bbbb', 'cccc'], 0); q.months[2].gallery.style = 'polaroid'; expect(normalize(JSON.parse(JSON.stringify(q))).months[2]).toEqual(q.months[2]) })
 })
+describe('motywy tematyczne', () => {
+  it('każdy motyw jest kompletny: ikony, rysunek, kolory, daty świąt', () => {
+    expect(CATEGORIES.length).toBeGreaterThanOrEqual(6)
+    for (const [id, t] of Object.entries(TOPICS)) {
+      t.icons.forEach(i => expect(icons[i], `${id}: ${i}`).toBeTruthy()); expect(new Set(t.icons).size).toBe(6)
+      const d = drawing(t.draw, 210, 170, 3); expect(d.length, id).toBeGreaterThan(0); d.forEach(s => expect(s.d).not.toMatch(/NaN|undefined|Infinity|e-/))
+      t.pal.forEach(c => expect(c).toMatch(/^#[0-9a-f]{6}$/)); t.days?.forEach(([m, day]) => { expect(m).toBeLessThanOrEqual(12); expect(day).toBeLessThanOrEqual(31) })
+      const p = newProject(2027); applyTopic(p, id); const pal = buildScene(p, 4, {}).pal; expect(contrast(pal.primary, pal.paper)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it('oprawa leży pod kalendarium i nie zmienia ani jednego tekstu', () => {
+    for (const l of Object.keys(MONTH_LAYOUTS)) for (const decor of Object.keys(DECORS) as any[]) {
+      const p = newProject(2027); p.months[4].layout = l; const q = structuredClone(p); applyTopic(q, 'pilka'); q.topic.decor = decor; q.topic.strength = 0.25; q.color = p.color; q.subtitle = p.subtitle
+      const T = (x: typeof p) => buildScene(x, 4, {}).prims.flatMap(z => z.t === 'text' ? [z.s + z.x + z.y] : []); expect(T(q), l + decor).toEqual(T(p))
+      const pr = buildScene(q, 4, {}).prims, last = pr.findLastIndex(z => z.t === 'path' && !!z.clip), first = pr.findIndex(z => z.t === 'text' && z.s === 'Pn' || z.t === 'text' && z.s === 'Poniedziałek'); expect(last).toBeLessThan(first); expect(last >= 0).toBe(decor !== 'brak')
+    }
+  })
+  it('zmiana motywu zostawia własny podpis, a „Bez motywu” przywraca domyślny', () => { const p = newProject(2027); applyTopic(p, 'lekarz'); expect(p.subtitle).toBe(TOPICS.lekarz.sub); applyTopic(p, null); expect(p.subtitle).toBe(DEFAULT_SUB); expect(p.color.mode).toBe('auto'); p.subtitle = 'Oddział III'; applyTopic(p, 'pielegniarka'); expect(p.subtitle).toBe('Oddział III'); expect(normalize(JSON.parse(JSON.stringify(p))).topic).toEqual(p.topic); const o = JSON.parse(JSON.stringify(p)); o.topic = { id: 'constructor' }; expect(normalize(o).topic.id).toBe(null) })
+})
 describe('CMYK i PDF', () => {
   it('biel papieru bez farby, limit farby ≤ 320%', () => { const o = new Uint8Array(4); toCmyk(Uint8Array.of(255, 255, 255), 3, o, 1); expect([...o]).toEqual([0, 0, 0, 0]); let mx = 0; for (let i = 0; i < 20000; i++) { toCmyk(Uint8Array.of(i * 7 % 256, i * 13 % 256, i * 29 % 256), 3, o, 1); mx = Math.max(mx, o.reduce((a, b) => a + b, 0) / 2.55) } expect(mx).toBeLessThan(320) })
   for (const kind of ['rgb', 'cmyk', 'x4', 'x1a'] as PdfKind[]) for (const format of ['A4', 'A3'] as const) it(`${kind} ${format}`, async () => {
     const p = newProject(2027), metas: Metas = { logo1: { id: 'logo1', name: '', w: 400, h: 200, alpha: true, colors: [], url: '', bytes: 0 } }
-    p.format = format; p.logo = { kind: 'image', photo: 'logo1' }
+    p.format = format; applyTopic(p, 'metal'); p.topic.decor = format === 'A4' ? 'rysunek' : 'ramka'; p.logo = { kind: 'image', photo: 'logo1' }
     const raw = await buildPdf(p, metas, { kind, bleed: true, marks: true, dpi: 40, quality: 80, pages: [-1, 0, 4] }, env), d = await PDFDocument.load(raw, { updateMetadata: false })
     expect(String.fromCharCode(...raw.slice(0, 8))).toBe(kind === 'x1a' ? '%PDF-1.4' : '%PDF-1.6')
     const [w, h] = trimOf(p); expect(d.getPageCount()).toBe(3)

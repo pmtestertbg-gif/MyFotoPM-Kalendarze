@@ -4,12 +4,13 @@ import { artId, contrast, lum, mix, paletteFor, readable } from '../core/color'
 import { eventLabel, eventsOn } from '../core/events'
 import { holidaysFor, type Holiday, type HolidayKind } from '../core/holidays'
 import { namesFor } from '../core/namedays'
-import ICONS from '../data/icons.json'
+import { badgeEl, decorOf } from './decor'
+import { icons } from './icons'
 import { mul, placeMatrix, rotAt } from './image'
 import { H, W, coverEls, monthEls } from './layouts'
 import { face, shape, width, wrap } from './text'
 
-export const icons = ICONS as unknown as Record<string, [string, string]>
+export { icons }
 export const ART = 4000
 export const scaleOf = (p: Project) => p.format === 'A3' ? 297 / 210 : 1
 export const trimOf = (p: Project): [number, number] => p.format === 'A3' ? [297, 420] : [210, 297]
@@ -51,7 +52,7 @@ function text(c: Ctx, s: string, font: string, size: number, x: number, y: numbe
 /** Elementy strony po nałożeniu zmian użytkownika. */
 export function elementsOf(p: Project, page: number, pal: Palette): El[] {
   const st = page < 0 ? p.cover : p.months[page]
-  const base = page < 0 ? coverEls(p, pal) : monthEls(p, page, pal)
+  const base = [...(page < 0 ? coverEls(p, pal) : monthEls(p, page, pal)), ...badgeEl(p, page)]
   const els = base.map(e => {
     const o = st.ov[e.id]; if (!o) return e
     const r: El = { ...e }; let k: keyof typeof o
@@ -65,8 +66,15 @@ export function buildScene(p: Project, page: number, metas: Metas): Scene {
   const pal = paletteFor(p, page, metas), b = p.settings.bleed / scaleOf(p), els = elementsOf(p, page, pal)
   const c: Ctx = { p, page, pal, metas, b, out: [], warn: [] }
   c.out.push({ t: 'path', d: rectD(-b, -b, W + 2 * b, H + 2 * b), fill: pal.paper })
-  for (const e of els) {
-    if (e.hidden) continue
+  const dec = decorOf(p, page, els, pal, b), decorate = () => {
+    if (!dec) return
+    const im = c.out[c.out.length - 1]
+    if (dec.over) { if (im?.t === 'img') for (const k of dec.marks) im.over.push({ k: 'line', d: k.d, color: k.color, op: Math.min(0.5, (p.topic.decor === 'ramka' ? 0.35 : 0.06) + p.topic.strength * 1.1), sw: k.sw, m: k.m }) }
+    else { const clip = rectD(...dec.clip); for (const k of dec.marks) c.out.push({ t: 'path', d: k.d, m: k.m, clip, ...(k.fill ? { fill: k.fill } : { stroke: k.color, sw: k.sw }) }) }
+  }
+  els.forEach((e, i) => {
+    if (i === dec?.at) decorate()
+    if (e.hidden) return
     const m = e.rot ? rotAt(e.rot, e.x + e.w / 2, e.y + e.h / 2) : undefined
     if (e.type === 'photo') photo(c, e, els, m)
     else if (e.type === 'shape') shape0(c, e, els, m)
@@ -75,10 +83,11 @@ export function buildScene(p: Project, page: number, metas: Metas): Scene {
     else if (e.type === 'logo') logo(c, e, m)
     else if (e.type === 'notes') notes(c, e, m)
     else if (e.type === 'grid') grid(c, e, m)
+    else if (e.type === 'badge') badge(c, e, m)
     const s = p.settings.safe / scaleOf(p)
     if (e.type !== 'photo' && e.type !== 'shape' && !e.rot && (e.x < s - 0.05 || e.y < s - 0.05 || e.x + e.w > W - s + 0.05 || e.y + e.h > H - s + 0.05))
       c.warn.push({ page, el: e.id, level: 'warn', msg: `„${e.label}” wychodzi poza margines bezpieczeństwa.` })
-  }
+  })
   return { prims: c.out, els, warn: c.warn, pal, bleed: b }
 }
 function shape0(c: Ctx, e: El, els: El[], m?: Mat) {
@@ -110,8 +119,8 @@ function framed(c: Ctx, e: El, m?: Mat) {
 function photo(c: Ctx, e: El, els: El[], m?: Mat) {
   const pl = e.photo!, meta = pl.id ? c.metas[pl.id] : undefined
   if (e.extra && !meta) { c.out.push({ t: 'path', d: shapeD(e.clip, e.x, e.y, e.w, e.h), fill: c.pal.soft, m }); return }
-  const src = meta ? pl.id! : artId(e.art === 12 ? -1 : e.art!), iw = meta?.w ?? ART, ih = meta?.h ?? ART
-  const fr = e.frame && framed(c, e, m), f = fr ? fr.f : bled(e, c.b), A = ART_CROP[e.slot ?? 0], one = (v: number) => Math.max(-1, Math.min(1, v)), at = meta ? pl : { ...pl, zoom: pl.zoom * A[0], px: one(pl.px + A[1]), py: one(pl.py + A[2]) }, over: Overlay[] = []
+  const src = meta ? pl.id! : artId(e.art === 12 ? -1 : e.art!, c.p), iw = meta?.w ?? ART, ih = meta?.h ?? ART
+  const fr = e.frame && framed(c, e, m), f = fr ? fr.f : bled(e, c.b), A = ART_CROP[e.slot ?? 0], one = (v: number) => Math.max(-1, Math.min(1, v)), at = meta ? pl : { ...pl, zoom: pl.zoom * A[0], px: one(pl.px + A[1]), py: one(pl.py + (c.p.topic.id && c.p.topic.art ? (e.slot ? A[2] + 0.5 : pl.py ? 0 : 0.1) : A[2])) }, over: Overlay[] = []
   if (e.ribbon) c.out.push({ t: 'path', d: shapeD('wave', f.x, f.y, f.w, f.h, f.h * 0.05), fill: e.ribbon, m })
   const dark = '#0b0f14'
   for (const o of e.over ?? []) {
@@ -120,6 +129,12 @@ function photo(c: Ctx, e: El, els: El[], m?: Mat) {
   }
   const P = panelRect(e, els); if (P) over.push({ k: 'fill', d: P, color: c.pal.paper, op: 0.9 })
   c.out.push({ t: 'img', src, clip: fr ? fr.clip : shapeD(e.clip, f.x, f.y, f.w, f.h), ...f, im: placeMatrix(iw, ih, f.x, f.y, f.w, f.h, at).m, iw, ih, over, alpha: !!meta?.alpha, m })
+}
+function badge(c: Ctx, e: El, m?: Mat) {
+  const r = Math.min(e.w, e.h) / 2, x = e.x + e.w / 2, y = e.y + e.h / 2, on = contrast('#ffffff', c.pal.primary) >= 3 ? '#ffffff' : '#15181c', col = e.color ?? c.pal.primary
+  const disc = (q: number, fill?: string, stroke?: string, sw?: number) => c.out.push({ t: 'path', d: roundD(x - q, y - q, 2 * q, 2 * q, q), fill, stroke, sw, m })
+  disc(r, '#ffffff'); disc(r * 0.92, col); disc(r * 0.8, undefined, mix(col, on, 0.75), r * 0.03)
+  icon(c, e.icon!, x - r * 0.55, y - r * 0.55, r * 1.1, on, m, 1.7)
 }
 function textEl(c: Ctx, e: El, m?: Mat) {
   const f = face(e.font ?? c.p.fonts.body, e.bold), s = e.text ?? ''

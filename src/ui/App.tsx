@@ -1,14 +1,15 @@
 import { createElement, useEffect } from 'react'
 import { MAX_YEAR, MIN_YEAR, MONTHS } from '../core/calendar'
-import { canRedo, canUndo, edit, pageOf, patchEl, redo, saveNow, set, toast, undo, useApp, get, type Nav } from '../store/store'
+import { ensureTopicArt, canRedo, canUndo, edit, pageOf, patchEl, redo, saveNow, set, toast, undo, useApp, get, type Nav } from '../store/store'
 import { slots } from '../render/gallery'
 import { buildScene } from '../render/scene'
 import { Ico, Seg } from './bits'
 import { PageView } from './Page'
 import { ColorsPanel, EventsPanel, ExportPanel, FontsPanel, PagePanel, PhotosPanel, ProjectPanel } from './panels'
+import { TopicPanel } from './TopicPanel'
 import { Stage } from './Stage'
-const TOOLS: [Nav, string, string][] = [['zdjecia', 'Zdjęcia', 'image'], ['wydarzenia', 'Wydarzenia', 'cal'], ['kolory', 'Kolory', 'drop'], ['czcionki', 'Czcionki', 'font'], ['eksport', 'Eksport', 'down']]
-const TITLES: Record<Nav, string> = { projekt: 'Projekt', strona: 'Strona', zdjecia: 'Zdjęcia', wydarzenia: 'Wydarzenia', kolory: 'Kolory', czcionki: 'Czcionki', eksport: 'Eksport' }
+const TOOLS: [Nav, string, string][] = [['motyw', 'Motyw', 'palette'], ['zdjecia', 'Zdjęcia', 'image'], ['wydarzenia', 'Wydarzenia', 'cal'], ['kolory', 'Kolory', 'drop'], ['czcionki', 'Czcionki', 'font'], ['eksport', 'Eksport', 'down']]
+const TITLES: Record<Nav, string> = { projekt: 'Projekt', motyw: 'Motyw', strona: 'Strona', zdjecia: 'Zdjęcia', wydarzenia: 'Wydarzenia', kolory: 'Kolory', czcionki: 'Czcionki', eksport: 'Eksport' }
 export function App() {
   const p = useApp(s => s.project), page = useApp(s => s.page), nav = useApp(s => s.nav), view = useApp(s => s.view), save = useApp(s => s.save), t = useApp(s => s.toast), zoom = useApp(s => s.zoom), guides = useApp(s => s.guides), spiral = useApp(s => s.spiral), metas = useApp(s => s.metas), panel = useApp(s => s.panel), ready = useApp(s => s.ready)
   useEffect(() => {
@@ -27,6 +28,7 @@ export function App() {
     const h = () => { if (document.visibilityState === 'hidden' && get().save === 'busy') void saveNow() }
     addEventListener('keydown', k); document.addEventListener('visibilitychange', h); return () => { removeEventListener('keydown', k); document.removeEventListener('visibilitychange', h) }
   }, [])
+  useEffect(() => { if (ready && p.topic.art) void ensureTopicArt(p.topic.id) }, [ready, p.topic.id, p.topic.art])
   const go = (i: number) => set({ page: i, sel: null, nav: nav === 'projekt' || nav === 'wydarzenia' || nav === 'eksport' ? 'strona' : nav, view: 'page' }), tool = (n: Nav) => set({ nav: n, panel: nav === n && innerWidth <= 820 ? !panel : true, ...(n === 'wydarzenia' ? { day: null, editEvent: null } : {}) })
   const year = (y: number) => { if (y >= MIN_YEAR && y <= MAX_YEAR) edit(q => { if (q.name === `Kalendarz ${q.year}`) q.name = `Kalendarz ${y}`; q.year = y }, 'year') }
   const has = (i: number) => slots(pageOf(p, i)).some(f => f.id) || pageOf(p, i).extra.length > 0
@@ -48,7 +50,7 @@ export function App() {
       {TOOLS.map(([k, l, i]) => <button key={k} aria-current={nav === k} onClick={() => tool(k)}><Ico n={i} />{l}</button>)}
     </nav>
     <aside className="panel" aria-label={TITLES[nav]}><div className="ph"><h2>{nav === 'strona' ? page < 0 ? 'Okładka' : MONTHS[page] : TITLES[nav]}</h2><button className="ic" aria-label="Schowaj panel" onClick={() => set({ panel: false })}><Ico n="x" /></button></div>
-      <div className="pb" key={nav}>{nav === 'projekt' ? <ProjectPanel /> : nav === 'strona' ? <PagePanel /> : nav === 'zdjecia' ? <PhotosPanel /> : nav === 'wydarzenia' ? <EventsPanel /> : nav === 'kolory' ? <ColorsPanel /> : nav === 'czcionki' ? <FontsPanel /> : <ExportPanel />}</div></aside>
+      <div className="pb" key={nav}>{nav === 'projekt' ? <ProjectPanel /> : nav === 'motyw' ? <TopicPanel /> : nav === 'strona' ? <PagePanel /> : nav === 'zdjecia' ? <PhotosPanel /> : nav === 'wydarzenia' ? <EventsPanel /> : nav === 'kolory' ? <ColorsPanel /> : nav === 'czcionki' ? <FontsPanel /> : <ExportPanel />}</div></aside>
     <main>
       {!ready ? <p className="load">Maluję krajobrazy…</p> : view === 'page' ? <Stage /> : <div className="all">{[-1, ...MONTHS.keys()].map(i => <button key={i} onClick={() => go(i)} aria-current={i === page}><PageView p={p} page={i} metas={metas} /><span>{i < 0 ? 'Okładka' : MONTHS[i]}</span></button>)}</div>}
       <div className="bar">
