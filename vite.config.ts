@@ -5,6 +5,8 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 export default defineConfig({
   base: './',
   plugins: [react(), { name: 'ascii-fffd', generateBundle(_o, b) { for (const f of Object.values(b)) if (f.type === 'chunk') f.code = f.code.replaceAll('\uFFFD', '\\uFFFD') } }, viteSingleFile()],
-  build: { target: 'es2022', chunkSizeWarningLimit: 8000 },
+  publicDir: false,
+  // docs/ to gotowy program (GitHub Pages); folder docs/przyklady zostaje nietknięty
+  build: { outDir: 'docs', emptyOutDir: false, target: 'es2022', chunkSizeWarningLimit: 8000 },
   test: { testTimeout: 120000 },
 })

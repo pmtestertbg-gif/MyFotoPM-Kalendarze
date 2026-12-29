@@ -15,6 +15,7 @@ import { preflight } from '../export/preflight'
 import { delProject } from '../store/db'
 import { distribute, importPhotos } from '../store/photos'
 import { backupAll, exportProject, importFile, saveFile, zipFiles } from '../store/files'
+import { loadSamples } from '../store/samples'
 import { applyStyle, newId, newProject, placement } from '../store/project'
 import { edit, get, openProject, pageOf, patchEl, saveNow, set, toast, useApp } from '../store/store'
 import { Check, ColorPick, FileBtn, FontPick, IconPick, Ico, Num, Range, Row, Sec, Seg, Sure } from './bits'
@@ -29,6 +30,7 @@ export function ProjectPanel() {
   const names = async (f: File) => { try { const n = parseNames(await f.text()); edit(q => { q.settings.customNames = n; q.settings.customNamesLabel = f.name.slice(0, 80); q.settings.nameSource = 'wlasne' }); toast('Wczytano własną bazę imienin.') } catch (e) { err(e) } }
   const src = S.nameSource !== 'wlasne' ? NAME_SOURCES[S.nameSource] : null
   return <>
+    {!p.photos.length && <Sec t="Na początek"><p className="hint">Zobacz program na gotowych zdjęciach MyFotoPM albo dodaj własne w zakładce Zdjęcia.</p><SampleBtn /></Sec>}
     <Sec t="Styl kalendarza"><div className="styles">{samples.map(([id, q]) => <button key={id} aria-pressed={p.style === id} onClick={() => { edit(d => applyStyle(d, id)); toast(`Styl „${STYLES[id].label}”. Możesz go cofnąć.`) }}><span className="duo"><PageView p={q} page={-1} metas={metas} /><PageView p={q} page={4} metas={metas} /></span><b>{STYLES[id].label}</b><small>{STYLES[id].desc}</small></button>)}</div></Sec>
     <Sec t="Tytuł i podpis"><Row l="Tytuł"><input value={p.title} maxLength={80} onChange={e => edit(q => { q.title = e.target.value }, 'title')} /></Row><Row l="Podpis"><input value={p.subtitle} maxLength={160} onChange={e => edit(q => { q.subtitle = e.target.value }, 'sub')} /></Row></Sec>
     <Sec t="Logo"><Seg label="Logo" v={p.logo.kind} o={{ myfoto: 'MyFotoPM', image: 'Własny plik', none: 'Bez logo' }} on={k => edit(q => { q.logo.kind = k })} />{p.logo.kind === 'image' && <><FileBtn accept={IMG} on={f => void importPhotos(f.slice(0, 1), ids => edit(q => { q.logo.photo = ids[0]; q.photos = q.photos.filter(i => i !== ids[0]) }))}><Ico n="image" />{p.logo.photo ? 'Zmień logo' : 'Wybierz logo'}</FileBtn><p className="hint">Najlepiej PNG z przezroczystym tłem.</p></>}</Sec>
@@ -123,10 +125,14 @@ function Inspector({ e }: { e: El }) {
 }
 
 // ————————————————————————————— Zdjęcia
+function SampleBtn() {
+  const [n, setN] = useState<number | null>(null)
+  return <button disabled={n !== null} onClick={() => { setN(0); void loadSamples(setN).catch(err).finally(() => setN(null)) }}><Ico n="camera" />{n === null ? 'Załaduj przykładowe zdjęcia' : `Wczytuję zdjęcie ${n + 1} z 12…`}</button>
+}
 export function PhotosPanel() {
   const p = useApp(s => s.project), metas = useApp(s => s.metas), page = useApp(s => s.page), sel = useApp(s => s.sel), pages = [-1, ...MONTHS.keys()], free = p.photos.filter(i => i !== p.logo.photo && !pages.some(k => slots(pageOf(p, k)).some(f => f.id === i))).length, empty = pages.reduce((a, i) => a + slots(pageOf(p, i)).filter(f => !f.id).length, 0)
   return <>
-    <Sec t="Biblioteka zdjęć"><FileBtn className="pri" accept={IMG} multiple on={f => void importPhotos(f)}><Ico n="image" />Dodaj zdjęcia</FileBtn>
+    <Sec t="Biblioteka zdjęć"><FileBtn className="pri" accept={IMG} multiple on={f => void importPhotos(f)}><Ico n="image" />Dodaj zdjęcia</FileBtn><SampleBtn />
       {p.photos.length ? <p className="hint">Kliknij zdjęcie, aby ustawić je na stronie „{pname(page)}”, albo przeciągnij je na wybraną ramkę.</p> : <p className="hint">Wybierz naraz kilkanaście zdjęć, a program rozłoży je na okładkę i miesiące. JPG, PNG lub WebP; do druku A3 najlepiej od 12 megapikseli.</p>}
       {free > 0 && empty > 0 && <button onClick={() => { distribute(); toast('Zdjęcia rozłożone. Zamiana: wybierz stronę i kliknij inne zdjęcie.') }}>Rozłóż na puste miejsca ({Math.min(free, empty)})</button>}
       <div className="lib">{p.photos.map(i => { const m = metas[i], on = pages.filter(q => slots(pageOf(p, q)).some(f => f.id === i)); return m && <figure key={i}><button aria-pressed={on.includes(page)} draggable onDragStart={e => e.dataTransfer.setData('text/photo', i)} onClick={() => edit(q => { const s = pageOf(q, page); setSlot(s, target(s, sel), placement(i)) })}><img src={m.url} alt={m.name} /></button><figcaption>{on.length ? on.map(pname).join(', ') : 'nieużyte'}<small>{m.w} × {m.h}</small></figcaption><button className="ic" aria-label={`Usuń ${m.name}`} onClick={() => { edit(q => { q.photos = q.photos.filter(x => x !== i); for (const s of [q.cover, ...q.months]) { [s.photo, ...s.more].forEach((f, k) => { if (f.id === i) setSlot(s, k, placement()) }); s.extra = s.extra.filter(x => x.photo.id !== i) } }); toast('Usunięto zdjęcie z kalendarza. Możesz cofnąć.') }}><Ico n="trash" s={15} /></button></figure> })}</div></Sec>

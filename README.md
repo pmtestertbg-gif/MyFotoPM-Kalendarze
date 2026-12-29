@@ -4,7 +4,7 @@ Edytor kalendarzy ściennych ze zdjęciami: okładka i 12 miesięcy, A4 i A3, im
 
 ## Uruchomienie
 
-**Najprościej:** pobierz plik `docs/index.html` i kliknij go dwukrotnie. Program działa w przeglądarce (Chrome, Edge, Firefox, Safari), bez instalacji, konta i internetu.
+**Najprościej:** pobierz folder `docs` i kliknij dwukrotnie `index.html`. Program działa w przeglądarce (Chrome, Edge, Firefox, Safari), bez instalacji, konta i internetu.
 
 **Z kodu źródłowego** (Node.js 22 lub nowszy):
 
@@ -12,7 +12,7 @@ Edytor kalendarzy ściennych ze zdjęciami: okładka i 12 miesięcy, A4 i A3, im
 npm install
 npm run dev      # praca nad kodem
 npm test         # testy
-npm run build    # dist/index.html – jeden samodzielny plik (gotowa kopia: docs/index.html)
+npm run build    # tworzy docs/index.html
 ```
 
 **Jako strona:** Settings → Pages → Deploy from a branch → `main`, folder `/docs`.
@@ -24,6 +24,10 @@ Projekty i zdjęcia są zapisywane w przeglądarce (IndexedDB) na tym komputerze
 ## Kilka zdjęć w miesiącu
 
 Na stronie miesiąca wybierz „Ile zdjęć w miesiącu” (1–6), rozkład i obwódkę (gładka, podwójna, passe-partout, polaroid). Można też zaznaczyć kilka plików naraz – ramki utworzą się same. Każde zdjęcie ma własny kadr.
+
+## Przykładowe zdjęcia
+
+Przycisk „Załaduj przykładowe zdjęcia” (zakładki Projekt i Zdjęcia) wypełnia puste miesiące fotografiami MyFotoPM. Leżą w `docs/przyklady` i muszą być obok pliku HTML; reszta programu działa bez nich. Zdjęcia nie są objęte licencją kodu – prawa należą do autora, MyFotoPM.
 
 ## Eksport
 
