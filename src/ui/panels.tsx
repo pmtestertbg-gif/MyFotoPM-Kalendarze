@@ -21,6 +21,7 @@ import { applyStyle, newId, newProject, placement } from '../store/project'
 import { edit, get, openProject, pageOf, patchEl, saveNow, set, toast, useApp } from '../store/store'
 import { Check, ColorPick, FileBtn, FontPick, IconPick, Ico, Num, Range, Row, Sec, Seg, Sure } from './bits'
 import { PageView } from './Page'
+import { addDate } from './dates'
 const IMG = 'image/jpeg,image/png,image/webp,image/*', err = (e: unknown) => toast((e as Error).message || String(e), true)
 const pname = (i: number) => i < 0 ? 'Okładka' : MONTHS[i]
 
@@ -31,7 +32,9 @@ export function ProjectPanel() {
   const names = async (f: File) => { try { const n = parseNames(await f.text()); edit(q => { q.settings.customNames = n; q.settings.customNamesLabel = f.name.slice(0, 80); q.settings.nameSource = 'wlasne' }); toast('Wczytano własną bazę imienin.') } catch (e) { err(e) } }
   const src = S.nameSource !== 'wlasne' ? NAME_SOURCES[S.nameSource] : null
   return <>
-    {!p.photos.length && <Sec t="Na początek"><p className="hint">Zobacz program na gotowych zdjęciach MyFotoPM albo dodaj własne w zakładce Zdjęcia.</p><SampleBtn /></Sec>}
+    {(!p.photos.length || !p.events.length) && <Sec t="Na początek">
+      {!p.events.length && <button className="start" onClick={() => addDate()}><Ico n="cake" s={26} /><span><b>Dodaj własne daty</b><small>Urodziny, rocznice, wyjazdy. Pojawią się w kalendarzu.</small></span></button>}
+      {!p.photos.length && <><p className="hint">Zobacz program na gotowych zdjęciach MyFotoPM albo dodaj własne w zakładce Zdjęcia.</p><SampleBtn /></>}</Sec>}
     <Sec t="Styl kalendarza"><div className="styles">{samples.map(([id, q]) => <button key={id} aria-pressed={p.style === id} onClick={() => { edit(d => applyStyle(d, id)); toast(`Styl „${STYLES[id].label}”. Możesz go cofnąć.`) }}><span className="duo"><PageView p={q} page={-1} metas={metas} /><PageView p={q} page={4} metas={metas} /></span><b>{STYLES[id].label}</b><small>{STYLES[id].desc}</small></button>)}</div></Sec>
     <Sec t="Tytuł i podpis"><Row l="Tytuł"><input value={p.title} maxLength={80} onChange={e => edit(q => { q.title = e.target.value }, 'title')} /></Row><Row l="Podpis"><input value={p.subtitle} maxLength={160} onChange={e => edit(q => { q.subtitle = e.target.value }, 'sub')} /></Row></Sec>
     <Sec t="Logo"><Seg label="Logo" v={p.logo.kind} o={{ myfoto: 'MyFotoPM', image: 'Własny plik', none: 'Bez logo' }} on={k => edit(q => { q.logo.kind = k })} />{p.logo.kind === 'image' && <><FileBtn accept={IMG} on={f => void importPhotos(f.slice(0, 1), ids => edit(q => { q.logo.photo = ids[0]; q.photos = q.photos.filter(i => i !== ids[0]) }))}><Ico n="image" />{p.logo.photo ? 'Zmień logo' : 'Wybierz logo'}</FileBtn><p className="hint">Najlepiej PNG z przezroczystym tłem.</p></>}</Sec>
@@ -61,7 +64,8 @@ export function PagePanel() {
   const add = (kind: 'text' | 'icon' | 'photo', id: string | null = null) => { const n = newId(); edit(q => { pageOf(q, page).extra.push({ id: n, kind, x: 60, y: 60, w: kind === 'text' ? 90 : kind === 'icon' ? 20 : 60, h: kind === 'text' ? 12.5 : kind === 'icon' ? 20 : 45, rot: 0, text: 'Twój tekst', size: 10, font: q.fonts.title, bold: false, color: kind === 'text' ? sc.pal.primary : sc.pal.accent, icon: 'heart', photo: placement(id), round: true }) }); set({ sel: n }) }
   const hidden = sc.els.filter(x => x.hidden)
   return <>
-    {e ? <Inspector key={page + e.id} e={e} /> : <p className="hint top">Kliknij element na stronie, żeby go przesunąć, powiększyć albo zmienić. Kliknięty drugi raz dzień otwiera dodawanie wydarzenia.</p>}
+    {e ? <Inspector key={page + e.id} e={e} /> : <p className="hint top">Kliknij element na stronie, żeby go przesunąć, powiększyć albo zmienić. Kliknięty dzień otwiera dodawanie własnej daty.</p>}
+    {page >= 0 && !e && <Sec t={`Własne daty: ${MONTHS[page].toLowerCase()}`}><DateList list={p.events.filter(x => x.month === page && (x.yearly || x.year === p.year))} /><button onClick={() => addDate()}><Ico n="plus" />Dodaj datę</button></Sec>}
     {slotOf(e?.id) < 0 && <Sec t={st.gallery.n > 1 ? 'Zdjęcia strony' : 'Zdjęcie strony'}>{st.gallery.n > 1 ? <SlotStrip /> : <PhotoTools slot={0} />}</Sec>}
     {page >= 0 && <GallerySec />}
     <Sec t="Układ strony"><div className="lays">{thumbs.map(([k, q]) => <button key={k} aria-pressed={st.layout === k} onClick={() => edit(d => { const s = pageOf(d, page); s.layout = k; s.ov = {} })}><PageView p={q} page={page} metas={metas} /><small>{layouts[k]}</small></button>)}</div>
@@ -118,7 +122,7 @@ function Inspector({ e }: { e: El }) {
       <Range l="Kadr w poziomie" v={ex.photo.px} min={-1} max={1} step={0.02} f={v => Math.round(v * 100) + '%'} on={v => edit(q => { pageOf(q, page).extra.find(z => z.id === e.id)!.photo.px = v }, 'xx' + e.id)} /><Range l="Kadr w pionie" v={ex.photo.py} min={-1} max={1} step={0.02} f={v => Math.round(v * 100) + '%'} on={v => edit(q => { pageOf(q, page).extra.find(z => z.id === e.id)!.photo.py = v }, 'xy' + e.id)} />
       <Check l="Zaokrąglone rogi" v={ex.round} on={v => edit(q => { pageOf(q, page).extra.find(z => z.id === e.id)!.round = v })} />{!ex.photo.id || !metas[ex.photo.id] ? <p className="hint">Brak pliku zdjęcia.</p> : null}</>}
     {(e.type === 'text' || e.type === 'icon' || e.type === 'logo' || e.type === 'notes' || e.type === 'badge') && !(e.type === 'logo' && p.logo.kind === 'image') && <ColorPick v={e.color ?? '#7b3f98'} on={c => up({ color: c }, 'cl')} />}
-    {e.type === 'grid' && <p className="hint">Kliknij dzień, żeby dodać do niego wydarzenie. Przeciągnij siatkę lub jej rogi, żeby zmienić położenie i rozmiar.</p>}
+    {e.type === 'grid' && <p className="hint">Kliknij dzień, żeby dodać własną datę, a wiersz z nazwami dni, żeby zaznaczyć siatkę. Przeciągnij siatkę lub jej rogi, żeby zmienić położenie i rozmiar.</p>}
     {e.type !== 'grid' && e.id !== 'photo' && (slotOf(e.id) < 0 || frame) && <Range l="Obrót elementu" v={e.rot ?? 0} min={-180} max={180} step={1} f={v => v + '°'} on={v => up({ rot: v }, 'ro')} />}
     <div className="btns">{ex ? <button onClick={() => { edit(q => { const s = pageOf(q, page); s.extra = s.extra.filter(x => x.id !== e.id) }); set({ sel: null }) }}><Ico n="trash" />Usuń</button> : <><button onClick={() => { up({ hidden: true }); set({ sel: null }) }}>Ukryj</button>{pageOf(p, page).ov[e.id] && <button onClick={() => edit(q => { delete pageOf(q, page).ov[e.id] })}><Ico n="undo" />Przywróć</button>}
       {page >= 0 && pageOf(p, page).ov[e.id] && <button onClick={() => { edit(q => { const o = JSON.parse(JSON.stringify(q.months[page].ov[e.id])); if (e.id === 'month') delete o.text; q.months.forEach(m => { if (m.layout === q.months[page].layout) m.ov[e.id] = { ...m.ov[e.id], ...o } }) }); toast('Zmiana przeniesiona na miesiące z tym samym układem.') }}>We wszystkich miesiącach</button>}</>}</div>
@@ -140,7 +144,11 @@ export function PhotosPanel() {
   </>
 }
 
-// ————————————————————————————— Wydarzenia
+// ————————————————————————————— Własne daty
+function DateList({ list }: { list: CalEvent[] }) {
+  const y = useApp(s => s.project.year); if (!list.length) return null
+  return <ul className="evs">{[...list].sort((a, b) => a.month - b.month || a.day - b.day).map(e => <li key={e.id} style={{ '--c': e.color } as any}><Ico n={e.icon} /><button type="button" title="Zmień" onClick={() => set({ nav: 'wydarzenia', editEvent: e.id, day: null, page: e.month, view: 'page', panel: true })}><b>{eventLabel(e, y)}</b><small>{e.day} {MONTHS_GEN[e.month]}{e.yearly ? ', co roku' : ` ${e.year}`}{!e.yearly && e.year !== y ? ' (inny rok niż kalendarz)' : ''}</small></button><button type="button" className="ic" aria-label={`Usuń ${e.name}`} onClick={() => { edit(x => { x.events = x.events.filter(z => z.id !== e.id) }); if (get().editEvent === e.id) set({ editEvent: null }); toast('Usunięto datę. Możesz cofnąć.') }}><Ico n="trash" s={16} /></button></li>)}</ul>
+}
 const PRE: [string, string, string][] = [['Urodziny żony', 'cake', '#ad1457'], ['Urodziny dziecka', 'baby', '#1565c0'], ['Rocznica ślubu', 'gem', '#7b3f98'], ['Wyjazd na wakacje', 'plane', '#00796b'], ['Dzień lenia', 'sofa', '#5d4037'], ['Dzień pizzy', 'pizza', '#d8611a'], ['Dzień kota', 'cat', '#4b3fb5'], ['Lot dronem', 'drone', '#37474f']]
 export function EventsPanel() {
   const p = useApp(s => s.project), page = useApp(s => s.page), day = useApp(s => s.day), editing = useApp(s => s.editEvent)
@@ -149,27 +157,30 @@ export function EventsPanel() {
   useEffect(() => { const e = p.events.find(x => x.id === editing); setD(e ? { ...e } : day ? { ...blank(), name: d.id ? '' : d.name } : blank()); if (day || e) name.current?.focus() }, [day, editing])
   const max = daysInMonth(d.yearly ? 2024 : d.year, d.month), up = (o: Partial<CalEvent>) => setD(x => { const n = { ...x, ...o }; n.day = Math.min(n.day, daysInMonth(n.yearly ? 2024 : n.year, n.month)); return n })
   const save = (ev: React.FormEvent) => {
-    ev.preventDefault(); if (!d.name.trim()) { toast('Wpisz nazwę wydarzenia.', true); name.current?.focus(); return }
+    ev.preventDefault(); if (!d.name.trim()) { toast('Wpisz, co to za dzień, np. Urodziny Ani.', true); name.current?.focus(); return }
     const e = { ...d, name: d.name.trim(), id: d.id || newId() }
     edit(x => { const i = x.events.findIndex(z => z.id === e.id); if (i >= 0) x.events[i] = e; else x.events.push(e) })
     toast(d.id ? 'Zapisano zmiany.' : `Dodano: ${e.name}, ${e.day} ${MONTHS_GEN[e.month]}.`); set({ page: e.month, view: 'page', sel: null, editEvent: null, day: null }); setD({ ...blank(), month: e.month, day: e.day, color: e.color, icon: e.icon })
   }
-  const list = p.events.filter(e => (e.name + ' ' + e.desc).toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.month - b.month || a.day - b.day)
+  const list = p.events.filter(e => (e.name + ' ' + e.desc).toLowerCase().includes(q.toLowerCase())), same = day && !d.id ? p.events.filter(e => e.month === day[0] && e.day === day[1] && (e.yearly || e.year === p.year)) : []
   return <>
-    <Sec t={d.id ? 'Edycja wydarzenia' : 'Nowe wydarzenie'}>
+    <Sec t={d.id ? 'Zmień datę' : 'Dodaj datę'}>
+      {same.length > 0 && <><p className="hint">Tego dnia masz już:</p><DateList list={same} /></>}
       <form onSubmit={save}>
-        {!d.id && <div className="chips">{PRE.map(([n, i, c]) => <button type="button" key={n} onClick={() => up({ name: n, icon: i, color: c, yearly: i !== 'plane' })}>{n}</button>)}</div>}
-        <Row l="Nazwa"><input ref={name} value={d.name} maxLength={80} placeholder="np. Urodziny Ani" onChange={e => up({ name: e.target.value })} /></Row>
+        <label className="fld"><span>Co to za dzień?</span><input id="nazwa-daty" ref={name} value={d.name} maxLength={80} autoComplete="off" placeholder="np. Urodziny Ani" onChange={e => up({ name: e.target.value })} /></label>
+        {!d.id && <div className="chips" role="group" aria-label="Podpowiedzi">{PRE.map(([n, i, c]) => <button type="button" key={n} onClick={() => { up({ name: n, icon: i, color: c, yearly: i !== 'plane' }); name.current?.focus() }}><Ico n={i} s={15} />{n}</button>)}</div>}
         <div className="two"><Row l="Dzień"><select value={d.day} onChange={e => up({ day: +e.target.value })}>{Array.from({ length: max }, (_, i) => <option key={i}>{i + 1}</option>)}</select></Row><Row l="Miesiąc"><select value={d.month} onChange={e => up({ month: +e.target.value })}>{MONTHS_GEN.map((m, i) => <option key={m} value={i}>{m}</option>)}</select></Row></div>
-        <Row l="Opis"><input value={d.desc} maxLength={200} placeholder="nieobowiązkowy, drukowany pod nazwą" onChange={e => up({ desc: e.target.value })} /></Row>
         <Check l="Powtarzaj co roku" v={d.yearly} on={v => up({ yearly: v })} />
-        {d.yearly ? <Row l="Rok początkowy"><input type="number" min="1000" max="2200" value={d.since ?? ''} placeholder="doda wiek, np. (30)" onChange={e => up({ since: e.target.value ? +e.target.value : null })} /></Row> : <Row l="Rok"><input type="number" min="1900" max="2200" value={d.year} onChange={e => up({ year: +e.target.value })} /></Row>}
-        <span className="lab">Kolor</span><ColorPick v={d.color} on={c => up({ color: c })} /><span className="lab">Ikona</span><IconPickForm v={d.icon} on={i => up({ icon: i })} />
-        <div className="btns"><button className="pri" type="submit">{d.id ? 'Zapisz zmiany' : 'Dodaj do kalendarza'}</button>{d.id && <button type="button" onClick={() => { set({ editEvent: null, day: null }); setD(blank()) }}>Anuluj</button>}</div>
+        {!d.yearly && <Row l="Rok"><input type="number" min="1900" max="2200" value={d.year} onChange={e => up({ year: +e.target.value })} /></Row>}
+        <div className="btns"><button className="pri big" type="submit">{d.id ? 'Zapisz zmiany' : 'Dodaj do kalendarza'}</button>{d.id && <button type="button" onClick={() => { set({ editEvent: null, day: null }); setD(blank()) }}>Anuluj</button>}</div>
+        <details className="more"><summary><i style={{ background: d.color }}><Ico n={d.icon} s={16} /></i>Ikona, kolor, wiek i opis</summary>
+          {d.yearly && <label className="fld"><span>Rok urodzenia lub ślubu</span><input type="number" min="1000" max="2200" value={d.since ?? ''} placeholder="np. 1990, program dopisze wiek" onChange={e => up({ since: e.target.value ? +e.target.value : null })} /></label>}
+          <label className="fld"><span>Opis pod nazwą</span><input value={d.desc} maxLength={200} placeholder="nieobowiązkowy" onChange={e => up({ desc: e.target.value })} /></label>
+          <span className="lab">Ikona</span><IconPickForm v={d.icon} on={i => up({ icon: i })} /><span className="lab">Kolor</span><ColorPick v={d.color} on={c => up({ color: c })} /></details>
       </form></Sec>
-    <Sec t={`Wszystkie wydarzenia (${p.events.length})`}>{p.events.length > 5 && <input value={q} aria-label="Szukaj wydarzenia" placeholder="Szukaj" onChange={e => setQ(e.target.value)} />}
-      {!p.events.length && <p className="hint">Jeszcze nic tu nie ma. Wydarzenie możesz też dodać, klikając dzień na stronie miesiąca.</p>}
-      <ul className="evs">{list.map(e => <li key={e.id} style={{ '--c': e.color } as any}><Ico n={e.icon} /><button onClick={() => set({ editEvent: e.id, day: null, page: e.month, view: 'page' })}><b>{eventLabel(e, p.year)}</b><small>{e.day} {MONTHS_GEN[e.month]}{e.yearly ? ', co roku' : ` ${e.year}`}{!e.yearly && e.year !== p.year ? ' (inny rok niż kalendarz)' : ''}</small></button><button className="ic" aria-label={`Usuń ${e.name}`} onClick={() => { edit(x => { x.events = x.events.filter(z => z.id !== e.id) }); if (d.id === e.id) setD(blank()); toast('Usunięto wydarzenie. Możesz cofnąć.') }}><Ico n="trash" s={16} /></button></li>)}</ul></Sec>
+    <Sec t={`Twoje daty (${p.events.length})`}>{p.events.length > 5 && <input value={q} aria-label="Szukaj daty" placeholder="Szukaj" onChange={e => setQ(e.target.value)} />}
+      {!p.events.length && <p className="hint">Jeszcze nic tu nie ma. Datę dodasz też, klikając dzień na stronie miesiąca.</p>}
+      <DateList list={list} /></Sec>
   </>
 }
 const IconPickForm = IconPick

@@ -5,11 +5,12 @@ import { slots } from '../render/gallery'
 import { buildScene } from '../render/scene'
 import { Ico, Seg } from './bits'
 import { PageView } from './Page'
+import { addDate } from './dates'
 import { ColorsPanel, EventsPanel, ExportPanel, FontsPanel, PagePanel, PhotosPanel, ProjectPanel } from './panels'
 import { TopicPanel } from './TopicPanel'
 import { Stage } from './Stage'
-const TOOLS: [Nav, string, string][] = [['motyw', 'Motyw', 'palette'], ['zdjecia', 'Zdjęcia', 'image'], ['wydarzenia', 'Wydarzenia', 'cal'], ['kolory', 'Kolory', 'drop'], ['czcionki', 'Czcionki', 'font'], ['eksport', 'Eksport', 'down']]
-const TITLES: Record<Nav, string> = { projekt: 'Projekt', motyw: 'Motyw', strona: 'Strona', zdjecia: 'Zdjęcia', wydarzenia: 'Wydarzenia', kolory: 'Kolory', czcionki: 'Czcionki', eksport: 'Eksport' }
+const TOOLS: [Nav, string, string][] = [['motyw', 'Motyw', 'palette'], ['zdjecia', 'Zdjęcia', 'image'], ['kolory', 'Kolory', 'drop'], ['czcionki', 'Czcionki', 'font'], ['eksport', 'Eksport', 'down']]
+const TITLES: Record<Nav, string> = { projekt: 'Projekt', motyw: 'Motyw', strona: 'Strona', zdjecia: 'Zdjęcia', wydarzenia: 'Własne daty', kolory: 'Kolory', czcionki: 'Czcionki', eksport: 'Eksport' }
 export function App() {
   const p = useApp(s => s.project), page = useApp(s => s.page), nav = useApp(s => s.nav), view = useApp(s => s.view), save = useApp(s => s.save), t = useApp(s => s.toast), zoom = useApp(s => s.zoom), guides = useApp(s => s.guides), spiral = useApp(s => s.spiral), metas = useApp(s => s.metas), panel = useApp(s => s.panel), ready = useApp(s => s.ready)
   useEffect(() => {
@@ -41,18 +42,20 @@ export function App() {
       <Seg label="Format strony" v={p.format} o={{ A4: 'A4', A3: 'A3' }} on={f => edit(q => { q.format = f })} />
       <span className="grp"><button aria-label="Cofnij" title="Cofnij (Ctrl+Z)" disabled={!canUndo()} onClick={undo}><Ico n="undo" /></button><button aria-label="Ponów" title="Ponów (Ctrl+Y)" disabled={!canRedo()} onClick={redo}><Ico n="redo" /></button></span>
       <button className={'sv ' + save} title={save === 'memory' ? 'Przeglądarka nie pozwala zapisywać danych. Pobierz projekt w zakładce Projekt.' : 'Zapisz teraz (Ctrl+S)'} onClick={() => void saveNow()}><Ico n="save" />{saved}</button>
+      <button className="adddate" title="Dodaj urodziny, rocznicę albo inną własną datę" onClick={() => addDate()}><Ico n="plus" /><span>Dodaj datę</span></button>
       <button className="pri" onClick={() => set({ nav: 'eksport', panel: true })}><Ico n="down" />Eksport PDF</button>
       {createElement('claude-share')}
     </header>
     <nav className="side" aria-label="Części kalendarza">
       <button aria-current={nav === 'projekt'} onClick={() => tool('projekt')}><Ico n="file" />Projekt</button>
-      <div className="pgs"><button aria-current={page === -1} onClick={() => go(-1)}><span className={'dot' + (has(-1) ? ' f' : '')} />Okładka</button>{MONTHS.map((m, i) => <button key={m} aria-current={page === i} onClick={() => go(i)}><span className={'dot' + (has(i) ? ' f' : '')} />{m}{p.events.some(e => e.month === i && (e.yearly || e.year === p.year)) && <i title="Ma wydarzenia" />}</button>)}</div>
+      <button className="dates" aria-current={nav === 'wydarzenia'} onClick={() => tool('wydarzenia')}><Ico n="cal" />Własne daty{p.events.length > 0 && <b aria-label={`Dodane daty: ${p.events.length}`}>{p.events.length}</b>}</button>
+      <div className="pgs"><button aria-current={page === -1} onClick={() => go(-1)}><span className={'dot' + (has(-1) ? ' f' : '')} />Okładka</button>{MONTHS.map((m, i) => <button key={m} aria-current={page === i} onClick={() => go(i)}><span className={'dot' + (has(i) ? ' f' : '')} />{m}{p.events.some(e => e.month === i && (e.yearly || e.year === p.year)) && <i title="Ma własne daty" />}</button>)}</div>
       {TOOLS.map(([k, l, i]) => <button key={k} aria-current={nav === k} onClick={() => tool(k)}><Ico n={i} />{l}</button>)}
     </nav>
     <aside className="panel" aria-label={TITLES[nav]}><div className="ph"><h2>{nav === 'strona' ? page < 0 ? 'Okładka' : MONTHS[page] : TITLES[nav]}</h2><button className="ic" aria-label="Schowaj panel" onClick={() => set({ panel: false })}><Ico n="x" /></button></div>
       <div className="pb" key={nav}>{nav === 'projekt' ? <ProjectPanel /> : nav === 'motyw' ? <TopicPanel /> : nav === 'strona' ? <PagePanel /> : nav === 'zdjecia' ? <PhotosPanel /> : nav === 'wydarzenia' ? <EventsPanel /> : nav === 'kolory' ? <ColorsPanel /> : nav === 'czcionki' ? <FontsPanel /> : <ExportPanel />}</div></aside>
     <main>
-      {!ready ? <p className="load">Maluję krajobrazy…</p> : view === 'page' ? <Stage /> : <div className="all">{[-1, ...MONTHS.keys()].map(i => <button key={i} onClick={() => go(i)} aria-current={i === page}><PageView p={p} page={i} metas={metas} /><span>{i < 0 ? 'Okładka' : MONTHS[i]}</span></button>)}</div>}
+      {!ready ? <p className="load">Maluję krajobrazy…</p> : view === 'page' ? <>{page >= 0 && !p.events.length && <p className="tip"><Ico n="plus" s={16} />Kliknij dzień, żeby dodać własną datę</p>}<Stage /></> : <div className="all">{[-1, ...MONTHS.keys()].map(i => <button key={i} onClick={() => go(i)} aria-current={i === page}><PageView p={p} page={i} metas={metas} /><span>{i < 0 ? 'Okładka' : MONTHS[i]}</span></button>)}</div>}
       <div className="bar">
         <button aria-label="Poprzednia strona" disabled={page < 0} onClick={() => set({ page: page - 1, sel: null, view: 'page' })}><Ico n="left" /></button>
         <button aria-pressed={view === 'all'} onClick={() => set({ view: view === 'all' ? 'page' : 'all', sel: null })}><Ico n={view === 'all' ? 'one' : 'grid'} /><span>{view === 'all' ? 'Jedna strona' : 'Cały kalendarz'}</span></button>

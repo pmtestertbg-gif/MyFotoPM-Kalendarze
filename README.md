@@ -1,6 +1,6 @@
 # Generator kalendarzy MyFotoPM
 
-Edytor kalendarzy ściennych ze zdjęciami: okładka i 12 miesięcy, A4 i A3, imieniny, polskie święta, własne wydarzenia, eksport do druku.
+Edytor kalendarzy ściennych ze zdjęciami: okładka i 12 miesięcy, A4 i A3, imieniny, polskie święta, własne daty (urodziny, rocznice), eksport do druku.
 
 ## Uruchomienie
 

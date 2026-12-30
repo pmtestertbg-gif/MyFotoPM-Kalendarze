@@ -10,10 +10,11 @@ import { edit, pageOf, patchEl, set, useApp } from '../store/store'
 import { importPhotos } from '../store/photos'
 import { placement } from '../store/project'
 import { PageView } from './Page'
+import { addDate } from './dates'
 
 type Drag = { mode: 'move' | 'crop' | 'nw' | 'ne' | 'sw' | 'se' | 'pinch'; el: El; x: number; y: number; key: string; moved: boolean; was: boolean; px: number; py: number; zoom: number; dist: number }
 export function Stage() {
-  const p = useApp(s => s.project), page = useApp(s => s.page), metas = useApp(s => s.metas), sel = useApp(s => s.sel), zoom = useApp(s => s.zoom), guides = useApp(s => s.guides), spiral = useApp(s => s.spiral), frameMode = useApp(s => s.frameMode)
+  const p = useApp(s => s.project), page = useApp(s => s.page), metas = useApp(s => s.metas), sel = useApp(s => s.sel), zoom = useApp(s => s.zoom), guides = useApp(s => s.guides), spiral = useApp(s => s.spiral), frameMode = useApp(s => s.frameMode), day = useApp(s => s.nav === 'wydarzenia' ? s.day : null)
   const sc = useMemo(() => buildScene(p, page, metas), [p, page, metas])
   const box = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null), drag = useRef<Drag | null>(null), pts = useRef(new Map<number, [number, number]>())
   const [size, setSize] = useState({ w: 600, h: 700 }), [snap, setSnap] = useState<{ x?: number; y?: number }>({}), [hover, setHover] = useState<number | null>(null), [drop, setDrop] = useState(false)
@@ -30,7 +31,8 @@ export function Stage() {
     const [x, y] = at(ev), pl = el.photo ?? placement()
     if (pts.current.size === 2 && slotOf(el.id) >= 0) { const [a, c] = [...pts.current.values()]; drag.current = { ...(drag.current ?? {} as Drag), mode: 'pinch', el, dist: Math.hypot(a[0] - c[0], a[1] - c[1]), zoom: pl.zoom, moved: true, key: 'pinch' + Date.now() }; return }
     const was = sel === el.id
-    if (!was) set({ sel: el.id, nav: 'strona' })
+    // naciśnięty dzień nie przełącza panelu: puszczenie otworzy datę, a przeciągnięcie przesunie siatkę
+    if (!was) set(el.type === 'grid' && dayAt(el, x, y) ? { sel: el.id } : { sel: el.id, nav: 'strona' })
     drag.current = { mode, el, x, y, key: mode + el.id + Date.now(), moved: false, was, px: pl.px, py: pl.py, zoom: pl.zoom, dist: 0 }
   }
   const move = (ev: React.PointerEvent) => {
@@ -39,6 +41,7 @@ export function Stage() {
     if (d.mode === 'pinch') { const [a, c] = [...pts.current.values()]; if (a && c) edit(q => { editSlot(pageOf(q, page), slotOf(d.el.id)).zoom = Math.max(1, Math.min(8, d.zoom * Math.hypot(a[0] - c[0], a[1] - c[1]) / d.dist)) }, d.key); return }
     const [x, y] = at(ev), dx = x - d.x, dy = y - d.y, e = d.el
     if (!d.moved && Math.hypot(dx, dy) * px < 4) return
+    if (!d.moved && e.type === 'grid') set({ nav: 'strona' })
     d.moved = true
     if (d.mode === 'crop') {
       const m = metas[e.photo!.id ?? artId(page)], r = placeMatrix(m?.w ?? ART, m?.h ?? ART, e.x, e.y, e.w, e.h, e.photo!), t = -(e.photo!.rot + (e.rot ?? 0)) * Math.PI / 180, lx = dx * Math.cos(t) - dy * Math.sin(t), ly = dx * Math.sin(t) + dy * Math.cos(t), c = (v: number) => Math.max(-1, Math.min(1, v))
@@ -57,7 +60,7 @@ export function Stage() {
   }
   const up = (ev: React.PointerEvent) => {
     pts.current.delete(ev.pointerId); const d = drag.current; if (pts.current.size === 0 || d?.mode !== 'pinch') drag.current = null; setSnap({})
-    if (d && !d.moved && d.was && d.el.type === 'grid') { const [x, y] = at(ev), n = dayAt(d.el, x, y); if (n) set({ nav: 'wydarzenia', day: [page, n], editEvent: null, panel: true }) }
+    if (d && !d.moved && d.el.type === 'grid') { const [x, y] = at(ev), n = dayAt(d.el, x, y); if (n) { set({ sel: null }); addDate([page, n]) } }
   }
   useEffect(() => {
     const f = (e: WheelEvent) => { if (slotOf(sel) < 0 || !(e.target as Element)?.closest?.(`[data-id=${sel}]`)) return; e.preventDefault(); edit(q => { const s = editSlot(pageOf(q, page), slotOf(sel)); s.zoom = Math.max(1, Math.min(8, s.zoom * Math.exp(-e.deltaY * 0.0015))) }, 'wheel' + page) }
@@ -68,15 +71,16 @@ export function Stage() {
     if (id && metas[id]) put(id); else if (ev.dataTransfer.files.length) void importPhotos(ev.dataTransfer.files, ids => page < 0 ? put(ids[0]) : edit(q => fillSlots(pageOf(q, page), ids, slot)))
   }
   const hs = 5.5 / px, rot = (e: El) => e.rot ? `rotate(${e.rot} ${e.x + e.w / 2} ${e.y + e.h / 2})` : undefined
-  const g = els.find(e => e.type === 'grid'), hv = g && hover && page >= 0 ? (() => { const q = gridGeo(p, page, g), r = q.rows.findIndex(w => w.includes(hover)); return r < 0 ? null : { x: q.x + q.cw * q.rows[r].indexOf(hover), y: q.y + q.ch * r, w: q.cw, h: q.ch } })() : null
+  const g = els.find(e => e.type === 'grid'), cell = (n: number | null) => { if (!g || !n || page < 0) return null; const q = gridGeo(p, page, g), r = q.rows.findIndex(w => w.includes(n)); return r < 0 ? null : { x: q.x + q.cw * q.rows[r].indexOf(n), y: q.y + q.ch * r, w: q.cw, h: q.ch } }, hv = cell(hover), picked = cell(day?.[0] === page ? day[1] : null)
   return <div className="stage" ref={box} onPointerDown={() => set({ sel: null })} onDragOver={e => { e.preventDefault(); setDrop(true) }} onDragLeave={() => setDrop(false)} onDrop={onDrop}>
     <div className={'sheet' + (drop ? ' drop' : '')} style={{ width: vw * px, height: vh * px }}>
       {spiral && <Spiral />}
       <PageView p={p} page={page} metas={metas} bleed={b} label={page < 0 ? 'Okładka' : `${MONTHS[page]} ${p.year}`} />
       <svg ref={svg} className="over" viewBox={`${-b} ${-b} ${vw} ${vh}`} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => setHover(null)}>
         {guides && <g pointerEvents="none" fill="none" strokeWidth={1.2 / px}><rect x="0" y="0" width="210" height="297" stroke="#e23" /><rect x={safe} y={safe} width={210 - 2 * safe} height={297 - 2 * safe} stroke="#0a8" strokeDasharray={`${5 / px}`} /></g>}
-        {els.map(e => <rect key={e.id} data-id={e.id} className={'hit' + (e.id === sel ? ' on' : '')} x={e.x} y={e.y} width={e.w} height={e.h} transform={rot(e)} strokeWidth={1.4 / px} onPointerDown={v => down(v, e, crop(e) ? 'crop' : 'move')} style={{ cursor: e.type === 'grid' && e.id === sel ? 'pointer' : 'move' }}><title>{e.label}</title></rect>)}
-        {hv && !drag.current && <rect pointerEvents="none" className="day" {...{ x: hv.x, y: hv.y, width: hv.w, height: hv.h }} strokeWidth={1.4 / px} />}
+        {els.map(e => <rect key={e.id} data-id={e.id} className={'hit' + (e.id === sel ? ' on' : '')} x={e.x} y={e.y} width={e.w} height={e.h} transform={rot(e)} strokeWidth={1.4 / px} onPointerDown={v => down(v, e, crop(e) ? 'crop' : 'move')} style={{ cursor: e.type === 'grid' && hover ? 'pointer' : 'move' }}><title>{e.type === 'grid' ? 'Kliknij dzień, żeby dodać własną datę' : e.label}</title></rect>)}
+        {picked && <rect pointerEvents="none" className="day" x={picked.x} y={picked.y} width={picked.w} height={picked.h} strokeWidth={2.4 / px} />}
+        {hv && !drag.current && <g pointerEvents="none"><rect className="day" x={hv.x} y={hv.y} width={hv.w} height={hv.h} strokeWidth={1.4 / px} /><g className="plus" transform={`translate(${hv.x} ${hv.y}) scale(${1 / px})`}><circle r="10" /><path d="M-5 0H5M0-5V5" /></g></g>}
         {cur && !(crop(cur)) && <g transform={rot(cur)}>{([['nw', cur.x, cur.y], ['ne', cur.x + cur.w, cur.y], ['sw', cur.x, cur.y + cur.h], ['se', cur.x + cur.w, cur.y + cur.h]] as const).map(([k, x, y]) => <g key={k} onPointerDown={v => down(v, cur, k)} style={{ cursor: k === 'nw' || k === 'se' ? 'nwse-resize' : 'nesw-resize' }}><circle cx={x} cy={y} r={hs * 2.6} fill="transparent" /><circle className="knob" cx={x} cy={y} r={hs} strokeWidth={1.6 / px} /></g>)}</g>}
         {snap.x !== undefined && <line className="snap" x1={snap.x} x2={snap.x} y1="0" y2="297" strokeWidth={1 / px} />}{snap.y !== undefined && <line className="snap" y1={snap.y} y2={snap.y} x1="0" x2="210" strokeWidth={1 / px} />}
       </svg>
