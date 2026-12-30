@@ -4,7 +4,7 @@ import { MONTHS_GEN } from '../core/calendar'
 import { CATEGORIES, TOPICS } from '../data/topics'
 import { THUMBS } from '../data/thumbs'
 import { DECORS } from '../render/decor'
-import { applyTopic, newId } from '../store/project'
+import { applyTopic, isSample, newId } from '../store/project'
 import { edit, set, toast, useApp } from '../store/store'
 import { vividSet } from '../core/vivid'
 import { Check, Ico, Range, Sec, Seg } from './bits'
@@ -13,7 +13,7 @@ export function TopicPanel() {
   const p = useApp(s => s.project), page = useApp(s => s.page), metas = useApp(s => s.metas), t = p.topic, T = t.id ? TOPICS[t.id] : null
   const [cat, setCat] = useState(() => Math.max(0, CATEGORIES.findIndex(c => t.id && t.id in c.items))), [q, setQ] = useState('')
   const list = q.trim() ? Object.entries(TOPICS).filter(([, v]) => v.label.toLowerCase().includes(q.trim().toLowerCase())) : Object.entries(CATEGORIES[cat].items)
-  const pick = (id: string | null) => { edit(d => applyTopic(d, id)); set({ sel: null }) }
+  const pick = (id: string | null) => { const had = p.photos.some(isSample); edit(d => applyTopic(d, id)); set({ sel: null }); if (had && id && t.art) toast('Ilustracje motywu zastąpiły przykładowe zdjęcia. Możesz cofnąć.') }
   const up = (o: Partial<Project['topic']>, k = '') => edit(d => { Object.assign(d.topic, o) }, k)
   const samples = useMemo(() => (Object.keys(DECORS) as Project['topic']['decor'][]).map(k => [k, { ...p, topic: { ...p.topic, decor: k } } as Project] as const), [p])
   return <>

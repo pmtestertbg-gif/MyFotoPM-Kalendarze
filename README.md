@@ -40,7 +40,7 @@ Na stronie miesiąca wybierz „Ile zdjęć w miesiącu” (1–6), rozkład i o
 
 ## Przykładowe zdjęcia
 
-Przycisk „Załaduj przykładowe zdjęcia” (zakładki Projekt i Zdjęcia) wypełnia puste miesiące fotografiami MyFotoPM. Leżą w `docs/przyklady` i muszą być obok pliku HTML; reszta programu działa bez nich. Zdjęcia nie są objęte licencją kodu – prawa należą do autora, MyFotoPM.
+Przy pierwszym uruchomieniu kalendarz sam wypełnia się przykładowymi fotografiami MyFotoPM. Własne zdjęcia i ilustracje motywów zajmują ich miejsce, a przycisk „Usuń przykładowe zdjęcia” zdejmuje je wszystkie. Później można je przywrócić przyciskiem „Załaduj przykładowe zdjęcia”, który wypełnia tylko puste miesiące. Leżą w `docs/przyklady` i muszą być obok pliku HTML; reszta programu działa bez nich. Zdjęcia nie są objęte licencją kodu – prawa należą do autora, MyFotoPM.
 
 ## Eksport
 

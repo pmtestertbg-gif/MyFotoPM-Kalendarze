@@ -69,8 +69,15 @@ export function normalize(x: any): Project {
 /** Wybór motywu: kolory i podpis okładki dopasowują się, zdjęcia i układy zostają. Własny podpis nie jest zmieniany. */
 export function applyTopic(p: Project, id: string | null) {
   const known = [DEFAULT_SUB, ...Object.values(TOPICS).map(t => t.sub)], own = !known.includes(p.subtitle)
+  if (id && p.topic.art) clearSamples(p)
   p.topic.id = id; if (!own) p.subtitle = id ? TOPICS[id].sub : DEFAULT_SUB
   if (id) { p.color.mode = 'theme'; p.color.theme = 'temat' } else if (p.color.theme === 'temat') { p.color.mode = 'auto'; p.color.theme = 'las' }
+}
+/** Zdjęcia przykładowe autora: mają stałe id, a własne zdjęcia użytkownika i plakaty motywów zajmują ich miejsce. */
+export const isSample = (id: string | null | undefined) => !!id?.startsWith('przyklad')
+export function clearSamples(p: Project) {
+  for (const s of [p.cover, ...p.months]) { if (isSample(s.photo.id)) s.photo = placement(); s.more = s.more.map(f => isSample(f.id) ? placement() : f) }
+  p.photos = p.photos.filter(i => !isSample(i))
 }
 export function photoRefs(p: Project): Set<string> {
   const s = new Set(p.photos)

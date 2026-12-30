@@ -3,8 +3,8 @@ import { slots } from '../render/gallery'
 import type { Placement } from '../types'
 import { getPhoto, putPhoto } from './db'
 import { readPhoto } from './photos'
-import { addMeta, edit, get, set, toast } from './store'
-/** Zdjęcia autora leżą obok programu w folderze „przyklady” i są pobierane dopiero po kliknięciu przycisku. */
+import { addMeta, edit, get, set, silentEdit, toast } from './store'
+/** Zdjęcia autora leżą obok programu w folderze „przyklady” i wczytują się same przy pierwszym uruchomieniu albo po kliknięciu przycisku. */
 const S: [string, Partial<Placement>][] = [
   ['styczen', { py: 0.65 }], ['luty', { py: 0.95 }], ['marzec', { py: -0.6 }], ['kwiecien', { py: -0.3 }], ['maj', { py: -0.9 }], ['czerwiec', { py: 0.25 }],
   ['lipiec', { py: -0.62 }], ['sierpien', { px: -0.5 }], ['wrzesien', {}], ['pazdziernik', { py: 0.5 }], ['listopad', {}], ['grudzien', { py: -0.1 }],
@@ -25,15 +25,35 @@ async function load(k: string, name: string) {
   }
   addMeta(r)
 }
-/** Wypełnia tylko puste miesiące i pustą okładkę; własnych zdjęć nie rusza. Całość to jeden krok cofania. */
-export async function loadSamples(progress: (n: number) => void) {
-  for (const [i, [k]] of S.entries()) { progress(i); await load(k, MONTHS[i].toLowerCase()) }
+const put = (i: number): Placement => ({ zoom: 1, px: 0, py: 0, rot: 0, ...S[i][1], id: sampleId(S[i][0]) })
+const cover = (): Placement => ({ ...put(0), zoom: 1.28, px: -0.5, py: 1 })
+/** Pierwsze uruchomienie: zdjęcia pojawiają się po kolei, a program od początku można obsługiwać. Zajmują tylko puste miejsca. */
+export async function firstRun() {
+  if (get().samples !== null) return
+  const id = get().project.id, on = () => get().project.id === id && !get().project.topic.id
+  try {
+    for (const [i, [k]] of S.entries()) {
+      if (!on()) return
+      set({ samples: i }); await load(k, MONTHS[i].toLowerCase()); if (!on()) return
+      silentEdit(p => {
+        if (p.topic.id) return
+        const m = p.months[i]; if (!p.photos.includes(sampleId(k))) p.photos.push(sampleId(k))
+        if (!slots(m).some(f => f.id)) m.photo = put(i)
+        if (!i && !p.cover.photo.id) p.cover.photo = cover()
+      })
+    }
+    toast('To przykładowe zdjęcia MyFotoPM. Swoje dodasz w zakładce Zdjęcia.')
+  } catch { /* bez folderu „przyklady” zostają krajobrazy */ } finally { set({ samples: null }) }
+}
+/** Przycisk: wypełnia tylko puste miesiące i pustą okładkę; własnych zdjęć nie rusza. Całość to jeden krok cofania. */
+export async function loadSamples() {
+  if (get().samples !== null) return
+  try { for (const [i, [k]] of S.entries()) { set({ samples: i }); await load(k, MONTHS[i].toLowerCase()) } } finally { set({ samples: null }) }
   let n = 0
   edit(p => {
     for (const [k] of S) if (!p.photos.includes(sampleId(k))) p.photos.push(sampleId(k))
-    const put = (i: number): Placement => ({ zoom: 1, px: 0, py: 0, rot: 0, ...S[i][1], id: sampleId(S[i][0]) })
     p.months.forEach((m, i) => { if (!slots(m).some(f => f.id)) { m.photo = put(i); n++ } })
-    if (!p.cover.photo.id && n) p.cover.photo = { ...put(0), zoom: 1.28, px: -0.5, py: 1 }
+    if (!p.cover.photo.id && n) p.cover.photo = cover()
   })
   if (n) { set({ view: 'all', sel: null }); toast(n === 12 ? 'Przykładowe zdjęcia są już w kalendarzu. Możesz cofnąć.' : `Przykładowe zdjęcia trafiły do pustych miesięcy (${n}). Twoje zostały bez zmian.`) }
   else toast('Wszystkie miesiące mają już zdjęcia, więc przykładowe dodałem tylko do biblioteki.')

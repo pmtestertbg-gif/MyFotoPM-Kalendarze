@@ -2,7 +2,7 @@ import { dominant } from '../core/color'
 import { addMeta, edit, toast } from './store'
 import { putPhoto, type PhotoRec } from './db'
 import { getSlot, setSlot } from '../render/gallery'
-import { newId, placement } from './project'
+import { isSample, newId, placement } from './project'
 /** Oryginał trafia do bazy bez zmian (potrzebny do druku), a na ekranie pracuje lekki podgląd 1600 px. */
 export async function readPhoto(f: Blob & { name?: string }): Promise<PhotoRec> {
   let b: ImageBitmap
@@ -23,11 +23,12 @@ export async function importPhotos(files: Iterable<File>, then?: (ids: string[])
   if (bad.length) toast(bad.join(' '), true); else if (ids.length > 1) toast(`Dodano zdjęcia: ${ids.length}.`)
   return ids
 }
-/** Zdjęcia z biblioteki trafiają kolejno na okładkę i miesiące, które jeszcze nie mają własnego zdjęcia. */
+/** Zdjęcia z biblioteki trafiają kolejno do miesięcy i na okładkę: w puste miejsca i w miejsce zdjęć przykładowych. */
 export function distribute() {
   edit(p => {
-    const used = new Set([p.cover, ...p.months].flatMap(s => [s.photo.id, ...s.more.map(f => f.id)])), free = p.photos.filter(i => !used.has(i) && i !== p.logo.photo)
+    const used = new Set([p.cover, ...p.months].flatMap(s => [s.photo.id, ...s.more.map(f => f.id)])), free = p.photos.filter(i => !used.has(i) && i !== p.logo.photo && !isSample(i)), open = (id: string | null) => !id || isSample(id), first = free[0]
     // najpierw po jednym na stronę, potem kolejne ramki w miesiącach
-    for (let i = 0; i < 6; i++) for (const s of i ? p.months : [...p.months, p.cover]) if (i < s.gallery.n && !getSlot(s, i).id && free.length) setSlot(s, i, placement(free.shift()!))
+    for (let i = 0; i < 6; i++) for (const s of i ? p.months : [...p.months, p.cover]) if (i < s.gallery.n && open(getSlot(s, i).id) && free.length) setSlot(s, i, placement(free.shift()!))
+    if (first && isSample(p.cover.photo.id)) p.cover.photo = placement(first)
   })
 }

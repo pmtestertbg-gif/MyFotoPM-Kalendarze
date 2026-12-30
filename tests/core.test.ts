@@ -55,3 +55,12 @@ describe('obiekty 3D motywów', () => {
     }
   })
 })
+
+describe('zdjęcia przykładowe', () => {
+  it('motyw i usuwanie zdejmują tylko przykładowe, własne zostają', async () => {
+    const { newProject, clearSamples, applyTopic, placement } = await import('../src/store/project')
+    const p = newProject(2027); p.photos = ['przykladmaj', 'moje']; p.months[4].photo = placement('przykladmaj'); p.months[5].photo = placement('moje')
+    const q = structuredClone(p); clearSamples(p); applyTopic(q, 'pilka')
+    for (const x of [p, q]) { expect(x.photos).toEqual(['moje']); expect(x.months[4].photo.id).toBeNull(); expect(x.months[5].photo.id).toBe('moje') }
+  })
+})
