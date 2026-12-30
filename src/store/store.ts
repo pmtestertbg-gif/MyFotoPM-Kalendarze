@@ -79,14 +79,11 @@ export async function ensureTopicArt(id: string | null) {
   set({ metas: { ...S.metas } }); await new Promise(r => setTimeout(r, 0)); await makeArt(`art:${id}:`); set({ metas: { ...S.metas } })
   if (!ok) { busyArt.delete(id); toast('Nie znaleziono obrazów motywu, więc użyłem prostych ikon. Folder „obiekty” musi leżeć obok pliku HTML z programem.') }
 }
-/** Zwraca prawdę przy pierwszym uruchomieniu, czyli gdy nie ma jeszcze żadnego zapisanego kalendarza. */
-export async function boot(): Promise<boolean> {
-  let first = false
+export async function boot() {
   await makeArt('art:')
   S = { ...S, metas: { ...S.metas } }
   try {
     const all = (await db.listProjects()).map(p => { try { return normalize(p) } catch { return null } }).filter(Boolean) as Project[]
-    first = !all.length
     all.sort((a, b) => b.updated - a.updated)
     const id = recall(), last = all.find(p => p.id === id) ?? all[0]
     set({ projects: all, save: db.persistent ? 'ok' : 'memory' })
@@ -94,7 +91,7 @@ export async function boot(): Promise<boolean> {
     // porządki: pliki zdjęć, których nie używa już żaden projekt
     const used = new Set(all.flatMap(p => [...photoRefs(p)])); for (const k of await db.photoKeys()) if (!used.has(k)) await db.delPhoto(k)
   } catch { set({ save: 'memory' }) }
-  set({ ready: true }); return first
+  set({ ready: true })
 }
 // ——— pomocnicze zmiany na stronie ———
 export const pageOf = (p: Project, i: number): PageState => i < 0 ? p.cover : p.months[i]

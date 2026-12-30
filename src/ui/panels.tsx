@@ -16,7 +16,7 @@ import { preflight } from '../export/preflight'
 import { delProject } from '../store/db'
 import { distribute, importPhotos } from '../store/photos'
 import { backupAll, exportProject, importFile, saveFile, zipFiles } from '../store/files'
-import { loadSamples } from '../store/samples'
+import { loadSamples, samplesSeen } from '../store/samples'
 import { applyStyle, clearSamples, isSample, newId, newProject, placement } from '../store/project'
 import { edit, get, openProject, pageOf, patchEl, saveNow, set, toast, useApp } from '../store/store'
 import { Check, ColorPick, FileBtn, FontPick, IconPick, Ico, Num, Range, Row, Sec, Seg, Sure } from './bits'
@@ -132,7 +132,7 @@ function Inspector({ e }: { e: El }) {
 // ————————————————————————————— Zdjęcia
 function SampleBtn() {
   const n = useApp(s => s.samples), p = useApp(s => s.project)
-  if (n === null && p.photos.some(isSample)) return <button onClick={() => { edit(clearSamples); toast('Usunięto przykładowe zdjęcia. Możesz cofnąć.') }}><Ico n="trash" />Usuń przykładowe zdjęcia</button>
+  if (n === null && p.photos.some(isSample)) return <button onClick={() => { edit(clearSamples); samplesSeen(); toast('Usunięto przykładowe zdjęcia. Możesz cofnąć.') }}><Ico n="trash" />Usuń przykładowe zdjęcia</button>
   return <button disabled={n !== null} onClick={() => void loadSamples().catch(err)}><Ico n="camera" />{n === null ? 'Załaduj przykładowe zdjęcia' : `Wczytuję zdjęcie ${n + 1} z 12…`}</button>
 }
 export function PhotosPanel() {

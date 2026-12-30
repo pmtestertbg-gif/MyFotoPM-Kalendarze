@@ -9,4 +9,4 @@ for (const [n, w] of [['Barlow-Regular', '500'], ['Barlow-Bold', '700']]) { cons
 { const f = new FontFace('KAL Logo', fontBytes('Kaushan').buffer as ArrayBuffer); void f.load().then(x => document.fonts.add(x)).catch(() => {}) }
 initDownloads()
 createRoot(document.getElementById('root')!).render(<App />)
-void boot().then(first => { if (first) void firstRun() })
+void boot().then(firstRun)
