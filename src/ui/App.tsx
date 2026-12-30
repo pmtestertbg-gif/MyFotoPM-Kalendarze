@@ -48,8 +48,8 @@ export function App() {
     </header>
     <nav className="side" aria-label="Części kalendarza">
       <button aria-current={nav === 'projekt'} onClick={() => tool('projekt')}><Ico n="file" />Projekt</button>
-      <button className="dates" aria-current={nav === 'wydarzenia'} onClick={() => tool('wydarzenia')}><Ico n="cal" />Własne daty{p.events.length > 0 && <b aria-label={`Dodane daty: ${p.events.length}`}>{p.events.length}</b>}</button>
-      <div className="pgs"><button aria-current={page === -1} onClick={() => go(-1)}><span className={'dot' + (has(-1) ? ' f' : '')} />Okładka</button>{MONTHS.map((m, i) => <button key={m} aria-current={page === i} onClick={() => go(i)}><span className={'dot' + (has(i) ? ' f' : '')} />{m}{p.events.some(e => e.month === i && (e.yearly || e.year === p.year)) && <i title="Ma własne daty" />}</button>)}</div>
+      <button className="dates" aria-current={nav === 'wydarzenia'} onClick={() => tool('wydarzenia')}><Ico n="cal" /><Short l="Własne daty" s="Daty" />{p.events.length > 0 && <b aria-label={`Dodane daty: ${p.events.length}`}>{p.events.length}</b>}</button>
+      <div className="pgs"><button aria-current={page === -1} onClick={() => go(-1)}><span className={'dot' + (has(-1) ? ' f' : '')} /><Short l="Okładka" s="Okł" /></button>{MONTHS.map((m, i) => <button key={m} aria-current={page === i} onClick={() => go(i)}><span className={'dot' + (has(i) ? ' f' : '')} /><Short l={m} s={m === 'Październik' ? 'Paź' : m.slice(0, 3)} />{p.events.some(e => e.month === i && (e.yearly || e.year === p.year)) && <i title="Ma własne daty" />}</button>)}</div>
       {TOOLS.map(([k, l, i]) => <button key={k} aria-current={nav === k} onClick={() => tool(k)}><Ico n={i} />{l}</button>)}
     </nav>
     <aside className="panel" aria-label={TITLES[nav]}><div className="ph"><h2>{nav === 'strona' ? page < 0 ? 'Okładka' : MONTHS[page] : TITLES[nav]}</h2><button className="ic" aria-label="Schowaj panel" onClick={() => set({ panel: false })}><Ico n="x" /></button></div>
@@ -68,4 +68,6 @@ export function App() {
   </div>
 }
 import { useState } from 'react'
+/** Pełna nazwa na komputerze, skrót na telefonie (przełącza CSS); czytnik ekranu zawsze czyta pełną. */
+const Short = ({ l, s }: { l: string; s: string }) => <><span className="lg">{l}</span><span className="sh" aria-hidden>{s}</span></>
 function YearInput({ v, on }: { v: number; on: (y: number) => void }) { const [t, s] = useState<string | null>(null); return <input aria-label="Rok" inputMode="numeric" value={t ?? v} onChange={e => { const x = e.target.value.replace(/\D/g, '').slice(0, 4); s(x); if (x.length === 4) on(+x) }} onBlur={() => s(null)} /> }
